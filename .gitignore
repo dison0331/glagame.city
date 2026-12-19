@@ -1,0 +1,73 @@
+# ============================================================
+# GalGame 网站体系 - Git 忽略规则
+# 覆盖：Node/Astro 前端、PHP 部署端、Python 辅助脚本、通用文件
+# ============================================================
+
+# ---------- 依赖目录 ----------
+node_modules/
+bower_components/
+vendor/                 # PHP Composer 依赖
+
+# ---------- 构建产物 ----------
+dist/
+build/
+out/
+.output/
+.astro/                 # Astro 构建缓存/产物
+.public/
+
+# ---------- 缓存 / 临时目录 ----------
+.cache/
+.parcel-cache/
+.temp/
+tmp/
+*.tmp
+*.temp
+*.swp
+*~
+
+# ---------- 环境变量 / 密钥（切勿提交） ----------
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+
+# ---------- 日志 ----------
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+php_errors.log
+
+# ---------- PHP 运行时（宝塔 / PHP 7.4） ----------
+.phpunit.result.cache
+storage/logs/*
+!storage/logs/.gitkeep
+runtime/
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---------- 编辑器 / IDE ----------
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
+
+# ---------- 操作系统文件 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 工具 / agent 本地目录 ----------
+.codeartsdoer/
+.security/
