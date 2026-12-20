@@ -1,0 +1,76 @@
+# 雾港·纸月 — Galgame 收录展示站（主站 V1）
+
+> Mistport & Paper Moon — a city of visual novels
+
+依据 `docs/main-index.md` 搭建的主站 V1 前端框架。纯静态站点，**HTML 与 CSS 分离**，通过 JSON 提供数据，JavaScript 负责自适应菜单与热门游戏交互。
+
+## 目录结构
+
+```
+/
+├── index.html              # 主页面（结构语义化，无内联样式）
+├── VERSION                 # 版本号（三段式 MAJOR.MINOR.PATCH）
+├── README.md               # 本文件
+├── CHANGELOG.md            # 更新日志
+├── serve.py                # 本地预览服务器（Python 3.12）
+├── assets/
+│   ├── css/
+│   │   └── style.css       # 全部样式，< 768px 断点自适应
+│   ├── js/
+│   │   ├── config.js       # 站点配置（标题/副标题/背景/数据地址）
+│   │   ├── menu.js         # 自适应菜单 + 滚动收起/滑出
+│   │   ├── hotgames.js     # 热门游戏渲染 + 卡片放大
+│   │   └── main.js         # 入口：注入站点信息、背景轮换、初始化模块
+│   └── img/
+│       └── placeholder.svg # 封面占位图
+├── data/
+│   ├── hot.json            # 热门游戏数据
+│   └── all.json            # 全部游戏数据
+├── docs/                   # 需求文档（main-index.md / idea.md / developpage.md）
+└── jjwd/                   # 交接文档
+    ├── jq.md               # 机器交接版（结构化 JSON，供后续 AI/程序读取）
+    └── rh.md               # 人话交接版（自然语言说明）
+```
+
+## 本地预览
+
+> 由于页面通过 `fetch` 读取 JSON，**请用 HTTP 服务访问，不要直接双击打开 `index.html`**（`file://` 下 fetch 会被浏览器拦截）。
+
+```bash
+# 方式一：项目自带脚本（推荐）
+python serve.py            # 默认 http://127.0.0.1:8000
+
+# 方式二：Python 标准库
+python -m http.server 8000
+```
+
+浏览器打开 <http://127.0.0.1:8000/> 即可。
+
+建议使用虚拟环境
+
+## 如何新增/修改游戏
+
+编辑 `data/hot.json`（热门）或 `data/all.json`（全部），每条记录字段：
+
+| 字段   | 类型        | 说明       |
+|--------|-------------|------------|
+| name   | string      | 游戏名称   |
+| img    | string(URL) | 封面图片   |
+| author | string      | 作者       |
+| desc   | string      | 简介       |
+| link   | string(URL) | 跳转链接   |
+
+## 版本规范
+
+统一三段式 `主版本号.次版本号.修订号`（MAJOR.MINOR.PATCH，如 `0.1.0`）。
+发布时需同步更新：`VERSION` 文件、`CHANGELOG.md`、页面「关于/版本」展示、Git 标签与安装包名。
+
+## 部署说明
+
+- 主站 V1 为静态资源，可直接托管于任意静态服务器 / 宝塔面板站点根目录。
+- 部署站（`p.galgame.city`）为 PHP 7.4 项目，详见 `docs/developpage.md`，后续单独搭建。
+- 统一登录继承主站点，导航「关于」固定指向 `https://blog.yousb.top`。
+
+## 交接
+
+后续开发或 AI 接手请先阅读：`jjwd/rh.md`（人话版）与 `jjwd/jq.md`（机器版）。

@@ -1,0 +1,72 @@
+[
+  {
+    "name": "雾港夜航",
+    "img": "assets/img/placeholder.svg",
+    "author": "纸月社",
+    "desc": "在终年不散的雾里，你是唯一记得港口的领航员。每一次靠岸，都是一段被写下又被遗忘的故事。",
+    "link": "https://example.com/games/wugang-yehang"
+  },
+  {
+    "name": "纸月物语",
+    "img": "assets/img/placeholder.svg",
+    "author": "月见工作室",
+    "desc": "纸做的月亮照着纸做的城。她在第十四个月圆之夜，等你把结局改写。",
+    "link": "https://example.com/games/zhiyue-wuyu"
+  },
+  {
+    "name": "潮汐回声",
+    "img": "assets/img/placeholder.svg",
+    "author": "Echo Works",
+    "desc": "潮水退去时会留下声音。你听见的，是三年前那个夏天没说出口的告别。",
+    "link": "https://example.com/games/chaoxi-huisheng"
+  },
+  {
+    "name": "灯火不眠",
+    "img": "assets/img/placeholder.svg",
+    "author": "夜灯社",
+    "desc": "城市从不真正入睡。每一扇亮着的窗后，都有一个等待被读到的故事。",
+    "link": "https://example.com/games/denghuo-bumian"
+  },
+  {
+    "name": "泊岸之诗",
+    "img": "assets/img/placeholder.svg",
+    "author": "Poem Harbor",
+    "desc": "为所有漂流的人写一首靠岸的诗。你愿意做那个读诗的人吗？",
+    "link": "https://example.com/games/boan-zhishi"
+  },
+  {
+    "name": "雾中灯塔",
+    "img": "assets/img/placeholder.svg",
+    "author": "Lighthouse",
+    "desc": "灯塔守着雾，也守着一个不会回来的人。今晚，光第一次照向了你。",
+    "link": "https://example.com/games/wuzhong-dengta"
+  },
+  {
+    "name": "雨季备忘录",
+    "img": "assets/img/placeholder.svg",
+    "author": "雨声社",
+    "desc": "一本写满雨天的备忘录，记着她留下的每一个约定，和每一场没赴的约。",
+    "link": "https://example.com/games/yuji-beiwanglu"
+  },
+  {
+    "name": "星屑列车",
+    "img": "assets/img/placeholder.svg",
+    "author": "Stardust Line",
+    "desc": "凌晨三点的末班列车只搭载迷路的人。终点站，是一个你曾经住过的梦。",
+    "link": "https://example.com/games/xingxie-lieche"
+  },
+  {
+    "name": "旧书店的夏天",
+    "img": "assets/img/placeholder.svg",
+    "author": "纸页工房",
+    "desc": "角落那本无名的书，夹着一张褪色的照片。翻开它，夏天便重新开始。",
+    "link": "https://example.com/games/jiushudian-xiating"
+  },
+  {
+    "name": "月台尽头",
+    "img": "assets/img/placeholder.svg",
+    "author": "Terminal Note",
+    "desc": "月台尽头没有车，只有等车的人。你说过会来，所以我一直站在这里。",
+    "link": "https://example.com/games/yuetaijintou"
+  }
+]

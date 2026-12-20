@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="雾港·纸月 — Galgame 收录展示站" />
+  <title>雾港·纸月 — Galgame 收录展示</title>
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <!-- ===== 顶部菜单栏 ===== -->
+  <header class="navbar" id="navbar">
+    <div class="nav-inner">
+      <a class="logo" href="/" aria-label="返回首页">雾港·纸月</a>
+
+      <!-- 移动端伸缩按钮 -->
+      <button class="nav-toggle" id="navToggle" type="button"
+              aria-label="展开菜单" aria-controls="navMenu" aria-expanded="false">☰</button>
+
+      <nav class="nav-menu" id="navMenu" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="https://bbc.galgame.city" target="_blank" rel="noopener">论坛</a>
+        <a href="#hotgames">热门游戏</a>
+        <a href="https://blog.yousb.top" target="_blank" rel="noopener">关于</a>
+
+        <!-- 账户信息：未登录显示「登陆」；登录后由主站登录态注入头像+用户名 -->
+        <div class="account" id="account">
+          <a class="login-link" href="/login">登陆</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===== 主板块 ===== -->
+  <main>
+    <section class="hero" id="hero">
+      <div class="hero-mask" aria-hidden="true"></div>
+      <div class="hero-content">
+        <h1 class="hero-title" id="mainTitle">雾港·纸月</h1>
+        <p class="hero-subtitle" id="mainSubtitle">
+          一座由雾、纸和光构成的城市，收留所有「进入别人故事」的人。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#hotgames">开始探索</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 热门游戏板块 ===== -->
+    <section class="hotgames" id="hotgames">
+      <h2 class="section-title">热门游戏</h2>
+      <!-- 窗格由 JS 读取 data/hot.json 渲染 -->
+      <div class="card-grid" id="hotGamesGrid" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <!-- ===== 卡片放大模态框 ===== -->
+  <div class="modal" id="gameModal" hidden aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" type="button" data-close aria-label="关闭">×</button>
+      <img class="modal-img" id="modalImg" src="" alt="" />
+      <div class="modal-body">
+        <h3 class="modal-title" id="modalTitle"></h3>
+        <p class="modal-author" id="modalAuthor"></p>
+        <p class="modal-desc" id="modalDesc"></p>
+        <a class="btn btn-primary modal-link" id="modalLink" href="#" target="_blank" rel="noopener">前往查看</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 脚本（defer 保证 DOM 就绪后按序执行） ===== -->
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/menu.js" defer></script>
+  <script src="assets/js/hotgames.js" defer></script>
+  <script src="assets/js/main.js" defer></script>
+</body>
+</html>

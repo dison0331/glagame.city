@@ -1,0 +1,219 @@
+# 机器交接版（JQ / Machine Handoff）
+
+> 本文件面向后续 **机器/AI/程序** 读取。整份内容为一份可解析的 JSON 对象。
+> 配套人话版见同目录 `rh.md`。数据契约的权威来源为 `docs/main-index.md`。
+
+```json
+{
+  "project": {
+    "id": "galgame-site-main-v1",
+    "name_zh": "雾港·纸月 — Galgame 收录展示站（主站 V1）",
+    "name_en": "Mistport & Paper Moon — a city of visual novels",
+    "purpose": "GalGame 收录展示主站前端（静态站点），含顶部菜单、主板块、热门游戏板块。",
+    "spec_source": "docs/main-index.md",
+    "context_docs": ["docs/main-index.md", "docs/idea.md", "docs/developpage.md"],
+    "site_system": {
+      "main": "galgame.city（本项目，主站 V1）",
+      "forum": "bbc.galgame.city",
+      "about": "blog.yousb.top",
+      "deploy": "p.galgame.city（PHP 7.4 静态部署站，另行搭建）"
+    }
+  },
+
+  "version": {
+    "current": "0.1.0",
+    "file": "VERSION",
+    "format": "MAJOR.MINOR.PATCH（三段式语义化版本 VX.Y.Z）",
+    "sync_targets": [
+      "VERSION",
+      "CHANGELOG.md",
+      "assets/js/config.js:version",
+      "页面关于/版本展示（index.html #siteVersion，如启用）",
+      "Git 发布标签 / 安装包命名"
+    ]
+  },
+
+  "stack": {
+    "type": "static-frontend",
+    "html": "纯 HTML5（语义化，无内联样式）",
+    "css": "原生 CSS3（单文件 assets/css/style.css，含 768px 断点）",
+    "js": "原生 ES5 兼容 JavaScript（无构建、无依赖、无框架，模块以全局对象挂载）",
+    "data": "静态 JSON（data/hot.json、data/all.json）",
+    "build": "无（无需编译）",
+    "dev_server": "serve.py（Python 3.12，禁用缓存）或 python -m http.server",
+    "backend_future": "PHP 7.4（兼容宝塔面板）"
+  },
+
+  "invariants": [
+    "HTML 与 CSS 必须分离，禁止内联 style 属性承载主题样式。",
+    "响应式断点为 768px：<768 移动端折叠菜单，>=768 桌面端。CSS 与 JS 必须一致（config.navBreakpoint）。",
+    "游戏数据字段固定为 name/img/author/desc/link 五项，均为 string。",
+    "导航「关于」固定指向 https://blog.yousb.top（历史误写 WP.yousb.top，勿回退）。",
+    "「论坛」指向 https://bbc.galgame.city。",
+    "必须通过 HTTP 访问以加载 JSON；file:// 下 fetch 被拦截属预期行为。",
+    "仅原生实现，不引入框架/构建链，除非后续明确升级。"
+  ],
+
+  "directory_tree": {
+    "index.html": "主页面结构",
+    "VERSION": "版本号纯文本",
+    "README.md": "使用与开发说明",
+    "CHANGELOG.md": "更新日志",
+    "serve.py": "本地预览服务器",
+    "assets/css/style.css": "全部样式",
+    "assets/js/config.js": "站点配置（唯一配置入口）",
+    "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
+    "assets/js/hotgames.js": "热门游戏模块 window.HotGames",
+    "assets/js/main.js": "入口编排（IIFE，DOMContentLoaded 启动）",
+    "assets/img/placeholder.svg": "封面占位图",
+    "data/hot.json": "热门游戏数据数组",
+    "data/all.json": "全部游戏数据数组",
+    "docs/": "需求文档（只读参考，勿随意改动）",
+    "jjwd/": "交接文档（jq.md 机器版 / rh.md 人话版）"
+  },
+
+  "files": [
+    {
+      "path": "index.html",
+      "role": "页面骨架",
+      "key_nodes": {
+        "header": "#navbar > .nav-inner > .logo + #navToggle + #navMenu",
+        "nav_links": ["/ 首页", "https://bbc.galgame.city 论坛", "#hotgames 热门游戏", "https://blog.yousb.top 关于"],
+        "account": "#account（未登录显示 .login-link「登陆」；登录后应注入头像+用户名）",
+        "hero": "#hero > .hero-mask + .hero-content > #mainTitle + #mainSubtitle + .hero-actions",
+        "hotgames": "#hotgames > .section-title + #hotGamesGrid",
+        "modal": "#gameModal > .modal-backdrop[data-close] + .modal-dialog > .modal-close[data-close] + #modalImg + #modalTitle + #modalAuthor + #modalDesc + #modalLink"
+      },
+      "script_order": ["assets/js/config.js", "assets/js/menu.js", "assets/js/hotgames.js", "assets/js/main.js"],
+      "notes": "所有 script 带 defer，按序执行，保证 DOM 就绪。"
+    },
+    {
+      "path": "assets/css/style.css",
+      "role": "样式",
+      "sections": ["variables(:root)", "navbar", "hero", "btn", "hotgames/card-grid", "modal", "@media max-width:767px", "@media prefers-reduced-motion"],
+      "key_classes": [".navbar", ".navbar.is-hidden", ".nav-toggle", ".nav-menu", ".nav-menu.is-open", ".hero", ".hero-mask", ".btn-primary", ".card-grid", ".game-card", ".game-card-media", ".game-card-fallback", ".modal", ".modal-dialog"],
+      "breakpoint": "767px（与 JS 的 <768 语义一致）"
+    },
+    {
+      "path": "assets/js/config.js",
+      "role": "配置对象",
+      "global": "window.SITE_CONFIG",
+      "fields": {
+        "mainTitle": "string，站点标题 => {main_title}",
+        "mainSubtitle": "string，主板块简介",
+        "heroBackgrounds": "string[]，背景图 URL 列表；空数组 => 用内置渐变",
+        "hotDataUrl": "string，默认 data/hot.json",
+        "allDataUrl": "string，默认 data/all.json",
+        "navBreakpoint": "number，默认 768",
+        "scrollCollapseThreshold": "number，默认 80（向下滚动收起）",
+        "scrollRevealThreshold": "number，默认 40（向上回滚滑出）",
+        "version": "string，默认 0.1.0"
+      }
+    },
+    {
+      "path": "assets/js/menu.js",
+      "role": "自适应菜单",
+      "global": "window.NavMenu",
+      "api": {"init": "function(): void  绑定 DOM 事件"},
+      "behavior": {
+        "mobile_toggle": "<768 点击 #navToggle 切换 .nav-menu.is-open",
+        "scroll": "向下滚过 collapseThreshold 且 y>120 => 加 .is-hidden；向上回滚 > revealThreshold => 移除 .is-hidden；移动端菜单展开时不收起导航",
+        "resize": "回到桌面端时关闭移动菜单并清除 .is-hidden",
+        "outside_click": "移动端菜单展开时点击菜单外部关闭"
+      }
+    },
+    {
+      "path": "assets/js/hotgames.js",
+      "role": "热门游戏渲染与放大",
+      "global": "window.HotGames",
+      "api": {"init": "function(): void  fetch + 渲染 + 绑定事件"},
+      "behavior": {
+        "fetch": "GET config.hotDataUrl，兼容顶层数组或 {games:[...]}",
+        "render": "为每条生成 .game-card（.game-card-media > img + .game-card-fallback 首字；.game-card-body > 名称 + 作者）",
+        "open": "点击/Enter/Space 打开 #gameModal，填充 img/title/author/desc/link",
+        "close": "点击 [data-close] 背景/按钮 或 ESC 关闭；打开时 body 加 .modal-open",
+        "fallback": "img 加载失败加 .is-broken 并由 CSS 显示首字占位；fetch 失败显示错误提示"
+      }
+    },
+    {
+      "path": "assets/js/main.js",
+      "role": "入口",
+      "global": "IIFE（无导出）",
+      "behavior": [
+        "applySiteMeta: 写入 #mainTitle/#mainSubtitle/document.title/#siteVersion",
+        "applyHeroBackground: heroBackgrounds 为空用 FALLBACK_BG 渐变；有图则叠加暗色蒙版 url()",
+        "boot: 依次 NavMenu.init()、HotGames.init()"
+      ]
+    },
+    {
+      "path": "serve.py",
+      "role": "本地静态服务器",
+      "default_port": 8000,
+      "notes": "Cache-Control: no-store；用法 python serve.py [port]"
+    }
+  ],
+
+  "data_contract": {
+    "files": ["data/hot.json", "data/all.json"],
+    "top_level": "JSON 数组（或对象 {games: []} 亦被兼容）",
+    "record_fields": {
+      "name": {"type": "string", "desc": "游戏名称"},
+      "img": {"type": "string", "desc": "封面图片 URL（可为相对路径）"},
+      "author": {"type": "string", "desc": "作者"},
+      "desc": {"type": "string", "desc": "简介"},
+      "link": {"type": "string", "desc": "跳转链接"}
+    },
+    "hot_vs_all": "hot.json=热门（首页展示）；all.json=全部（预留，后续「展示所有 GalGame」使用）"
+  },
+
+  "navigation_map": {
+    "首页": "/",
+    "论坛": "https://bbc.galgame.city",
+    "热门游戏": "#hotgames",
+    "关于": "https://blog.yousb.top",
+    "开始探索": "#hotgames"
+  },
+
+  "responsive": {
+    "breakpoint": 768,
+    "mobile": "<768：右侧按钮折叠为 #navToggle 伸缩菜单；卡片网格 minmax(150px,1fr)",
+    "desktop": ">=768：横向导航；卡片网格 minmax(240px,1fr)",
+    "nav_scroll_effect": "向下滚动收起(.is-hidden)，向上回滚滑出"
+  },
+
+  "extension_points": [
+    "账户信息：将 index.html #account 内静态「登陆」替换为主站统一登录态（头像+用户名），登录继承主站点。",
+    "全量列表：新增「全部游戏」板块读取 data/all.json，可复用 HotGames 的渲染逻辑抽象为通用卡片组件。",
+    "背景图：在 config.heroBackgrounds 填入图片 URL 即启用刷新轮换。",
+    "主站后续功能（依据 idea.md）：展示单个游戏/用户/评论、评论(Review)、登录、注册、个人中心等，需接入 PHP 7.4 后端。",
+    "版本展示：在 index.html 放置 id=siteVersion 的元素即自动显示 V{version}。"
+  ],
+
+  "deployment": {
+    "main_site": "静态资源直接部署到站点根目录（Nginx/Apache/宝塔均可）",
+    "php_deploy_site": "p.galgame.city 使用 PHP 7.4，兼容宝塔面板（另行搭建，见 docs/developpage.md）",
+    "login": "统一登录继承主站点"
+  },
+
+  "todo": [
+    "接入主站统一登录态到 #account（头像+用户名 / 未登录显示「登陆」）。",
+    "补充真实游戏封面与数据，替换 placeholder.svg。",
+    "按 idea.md 实现「全部游戏」板块与单个游戏/用户/评论页面。",
+    "部署站 p.galgame.city（PHP 7.4）单独搭建。",
+    "后续评论功能选型（Giscus 或自建 PHP）。"
+  ],
+
+  "known_notes": [
+    "JS 使用原生 API（fetch/classList/dataset/closest/requestAnimationFrame），不支持 IE。",
+    "本地必须用 HTTP 访问；双击打开将导致 JSON 加载失败并显示提示。",
+    "docs/ 为需求来源，修改需求请同步本文件与 README。"
+  ],
+
+  "handoff": {
+    "read_order": ["README.md", "jjwd/rh.md", "jjwd/jq.md（本文件）", "docs/main-index.md"],
+    "human_version": "jjwd/rh.md",
+    "machine_version": "jjwd/jq.md",
+    "verification": "python serve.py 后访问 http://127.0.0.1:8000/ 检查控制台无报错、热门游戏渲染、断点切换与滚动动效"
+  }
+}
+```
