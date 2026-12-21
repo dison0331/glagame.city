@@ -37,6 +37,12 @@
     var hero = document.getElementById('hero');
     if (!hero) return;
 
+    // 亮色主题：hero 交给 CSS 变量（纯米黄），清除内联深色背景，避免「亮色和暗色一样」
+    if (document.documentElement.getAttribute('data-theme') === 'light') {
+      hero.style.backgroundImage = '';
+      return;
+    }
+
     var list = (cfg().heroBackgrounds && cfg().heroBackgrounds.length)
       ? cfg().heroBackgrounds
       : FALLBACK_BG;
@@ -63,5 +69,13 @@
     document.addEventListener('DOMContentLoaded', boot);
   } else {
     boot();
+  }
+
+  // 主题切换时重新应用 hero 背景（亮色清空内联，暗色随机深色）
+  if (window.MutationObserver) {
+    new MutationObserver(applyHeroBackground).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme']
+    });
   }
 })();

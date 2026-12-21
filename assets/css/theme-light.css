@@ -1,0 +1,112 @@
+/* ============================================================
+ * 亮色主题 —— 本文件全权负责「亮色」的所有配色
+ * 基调：暖米黄底（加深版，够明显）+ 淡蓝紫毛玻璃胶囊
+ * 主题色 --accent 采用蓝紫（色相≈250），对齐博客亮色配置。
+ * 规则：只用单一色相（蓝紫），杜绝多色相渐变叠加（会发灰发脏）。
+ * 结构样式见 style.css；暗色见 theme-dark.css。
+ * ============================================================ */
+html[data-theme="light"] {
+  /* 基础：暖米黄底（比 #f7f4ec 明显更浓） */
+  --bg: #f4ead3;
+  --text: #2a2436;
+  --text-muted: #6f6577;
+  --border: rgba(60, 50, 40, 0.10);
+  --accent: #6a5cf0;   /* 蓝紫，色相≈250，对齐博客主题色相配置 */
+  --accent-2: #9a8cff;
+  --glass-blur: 24px;
+
+  /* 玻璃胶囊导航：白 → 极淡蓝紫 的通透毛玻璃 + 顶部高光内描边 */
+  --nav-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.62), rgba(232, 232, 252, 0.55));
+  --nav-border-color: rgba(255, 255, 255, 0.72);
+  --nav-shadow: 0 12px 34px rgba(70, 58, 120, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+
+  /* 品牌 */
+  --logo-color: #2a2436;
+  --logo-mark-color: var(--accent);
+  --logo-mark-bg: rgba(106, 92, 240, 0.10);
+  --logo-mark-border: rgba(106, 92, 240, 0.22);
+
+  /* 导航链接 */
+  --navlink-color: #625a6e;
+  --navlink-hover-color: #2a2436;
+  --navlink-hover-bg: rgba(106, 92, 240, 0.10);
+
+  /* 搜索框 */
+  --search-color: #8a8296;
+  --search-bg: rgba(255, 255, 255, 0.75);
+  --search-border: rgba(140, 130, 180, 0.20);
+  --search-focus-border: rgba(106, 92, 240, 0.45);
+  --search-focus-bg: rgba(255, 255, 255, 0.92);
+  --input-color: #2a2436;
+  --placeholder-color: #a49fac;
+
+  /* 图标按钮 */
+  --icon-color: #625a6e;
+  --icon-bg: rgba(106, 92, 240, 0.07);
+  --icon-border: rgba(140, 130, 180, 0.18);
+  --icon-hover-color: #2a2436;
+  --icon-hover-bg: rgba(106, 92, 240, 0.13);
+
+  /* 主题菜单 */
+  --theme-menu-bg: rgba(255, 255, 255, 0.96);
+  --theme-menu-border: rgba(140, 130, 180, 0.18);
+  --theme-menu-shadow: 0 18px 44px rgba(70, 58, 120, 0.16);
+  --theme-item-color: #625a6e;
+  --theme-item-hover-bg: rgba(106, 92, 240, 0.08);
+  --theme-item-hover-color: #2a2436;
+  --theme-active-bg: rgba(106, 92, 240, 0.14);
+  --theme-active-color: #5747d8;
+
+  /* 登陆按钮 */
+  --login-bg: linear-gradient(120deg, #6a5cf0, #9a8cff);
+  --login-color: #ffffff;
+  --login-shadow: 0 6px 18px rgba(106, 92, 240, 0.30);
+
+  /* 移动端伸缩按钮 */
+  --nav-toggle-color: #625a6e;
+  --nav-toggle-bg: rgba(106, 92, 240, 0.07);
+  --nav-toggle-border: rgba(140, 130, 180, 0.18);
+
+  /* 主板块 hero：与米黄底同色，干净无缝，无任何彩色光晕 */
+  --hero-bg: #f4ead3;
+  --hero-image: none;
+  --hero-mask: none;
+  --hero-title-grad: linear-gradient(120deg, #2a2436, #3a2f66 55%, #5747d8);
+
+  /* 主按钮 */
+  --btn-primary-bg: linear-gradient(120deg, #6a5cf0, #9a8cff);
+  --btn-primary-color: #ffffff;
+  --btn-primary-shadow: 0 8px 22px rgba(106, 92, 240, 0.30);
+
+  /* 卡片 */
+  --card-bg: #fffdf7;
+  --card-border: rgba(60, 50, 40, 0.09);
+  --card-hover-shadow: 0 18px 40px rgba(70, 58, 120, 0.16);
+  --card-hover-border: rgba(106, 92, 240, 0.45);
+  --card-name-color: #2a2436;
+  --media-bg: #ece0c6; /* 米调占位（加深） */
+  --media-fallback-color: rgba(60, 50, 40, 0.12);
+
+  /* 模态 */
+  --modal-backdrop: rgba(30, 26, 40, 0.42);
+  --modal-bg: #fffdf7;
+  --modal-border: rgba(60, 50, 40, 0.09);
+  --modal-shadow: 0 24px 60px rgba(70, 58, 120, 0.24);
+  --modal-close-bg: rgba(0, 0, 0, 0.45);
+  --modal-close-color: #ffffff;
+  --modal-close-hover: rgba(0, 0, 0, 0.70);
+  --modal-desc-color: #514859;
+
+  /* 移动端下拉菜单 */
+  --mobile-menu-bg: rgba(255, 255, 255, 0.98);
+  --mobile-menu-border: rgba(140, 130, 180, 0.18);
+  --mobile-menu-shadow: 0 18px 44px rgba(70, 58, 120, 0.16);
+}
+
+/* 占位封面在亮色下反相为浅调，避免深蓝块突兀 */
+html[data-theme="light"] .game-card-media img[src*="placeholder"],
+html[data-theme="light"] .modal-img[src*="placeholder"] {
+  filter: invert(1) hue-rotate(180deg) saturate(0.5) brightness(1.1);
+}

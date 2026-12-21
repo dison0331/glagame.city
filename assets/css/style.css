@@ -1,22 +1,17 @@
 /* ============================================================
- * 雾港·纸月 — 主站 V1 样式
- * 设计基调：雾港 / 纸月 / 夜光 的深色玻璃拟态
+ * 雾港·纸月 — 主站 V1 结构样式（不含任何主题配色）
+ * 配色由 theme-dark.css / theme-light.css 两个文件分别负责：
+ *   - theme-dark.css  → 暗色主题（并作为全局兜底变量）
+ *   - theme-light.css → 亮色主题
+ * 本文件只写布局 / 尺寸 / 动效 / 排版，颜色一律走 CSS 变量。
  * 断点：< 768px 移动端，>= 768px 桌面端
  * ============================================================ */
 
 :root {
-  --bg: #0b1020;
-  --surface: #111a2e;
-  --surface-2: #16203a;
-  --text: #e8ecf5;
-  --text-muted: #9aa7c2;
-  --accent: #8fd3ff;
-  --accent-2: #b8a4e3;
-  --border: rgba(255, 255, 255, 0.08);
   --radius: 16px;
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   --nav-h: 64px;
   --maxw: 1200px;
+  --glass-blur: 24px; /* 玻璃胶囊模糊强度，主题文件可覆盖 */
 }
 
 * { box-sizing: border-box; }
@@ -27,7 +22,7 @@ body {
   margin: 0;
   font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC",
     system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-  background: var(--bg);
+  background-color: var(--bg);
   color: var(--text);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -39,7 +34,7 @@ body.modal-open { overflow: hidden; }
 a { color: inherit; text-decoration: none; }
 img { max-width: 100%; display: block; }
 
-/* ============================== 顶部菜单栏（Ethereal 风：悬浮玻璃胶囊） ============================== */
+/* ============================== 顶部菜单栏（悬浮玻璃胶囊） ============================== */
 .navbar {
   position: sticky;
   top: 14px;
@@ -49,11 +44,11 @@ img { max-width: 100%; display: block; }
   height: var(--nav-h);
   margin: 14px auto 0;
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(21, 61, 71, 0.80), rgba(13, 40, 47, 0.86));
-  border: 1px solid rgba(150, 205, 215, 0.16);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  background: var(--nav-bg);
+  border: 1px solid var(--nav-border-color);
+  box-shadow: var(--nav-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
   transition: transform 0.35s ease, opacity 0.3s ease;
 }
 
@@ -77,7 +72,7 @@ img { max-width: 100%; display: block; }
   font-weight: 700;
   font-size: 17px;
   letter-spacing: 0.5px;
-  color: #d3eef2;
+  color: var(--logo-color);
   white-space: nowrap;
 }
 
@@ -88,9 +83,9 @@ img { max-width: 100%; display: block; }
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  color: #bfeaf0;
-  background: rgba(140, 220, 230, 0.12);
-  border: 1px solid rgba(150, 220, 230, 0.18);
+  color: var(--logo-mark-color);
+  background: var(--logo-mark-bg);
+  border: 1px solid var(--logo-mark-border);
 }
 
 /* 中部导航：绝对居中 */
@@ -106,7 +101,7 @@ img { max-width: 100%; display: block; }
 .nav-menu a {
   padding: 8px 15px;
   border-radius: 10px;
-  color: #b6d3da;
+  color: var(--navlink-color);
   font-size: 0.95rem;
   white-space: nowrap;
   transition: color 0.2s ease, background 0.2s ease;
@@ -114,8 +109,8 @@ img { max-width: 100%; display: block; }
 
 .nav-menu a:hover,
 .nav-menu a:focus-visible {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.09);
+  color: var(--navlink-hover-color);
+  background: var(--navlink-hover-bg);
   outline: none;
 }
 
@@ -133,15 +128,15 @@ img { max-width: 100%; display: block; }
   gap: 7px;
   padding: 7px 12px;
   border-radius: 999px;
-  color: #7fa4ac;
-  background: rgba(8, 26, 31, 0.5);
-  border: 1px solid rgba(150, 205, 215, 0.14);
+  color: var(--search-color);
+  background: var(--search-bg);
+  border: 1px solid var(--search-border);
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 
 .nav-search:focus-within {
-  border-color: rgba(150, 220, 230, 0.4);
-  background: rgba(8, 26, 31, 0.7);
+  border-color: var(--search-focus-border);
+  background: var(--search-focus-bg);
 }
 
 .nav-search input {
@@ -149,11 +144,11 @@ img { max-width: 100%; display: block; }
   border: none;
   outline: none;
   background: transparent;
-  color: #d3eef2;
+  color: var(--input-color);
   font-size: 0.9rem;
 }
 
-.nav-search input::placeholder { color: #7a9ca5; }
+.nav-search input::placeholder { color: var(--placeholder-color); }
 
 .icon-btn {
   display: inline-flex;
@@ -162,15 +157,15 @@ img { max-width: 100%; display: block; }
   width: 38px;
   height: 38px;
   border-radius: 11px;
-  color: #c2dde2;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(150, 205, 215, 0.12);
+  color: var(--icon-color);
+  background: var(--icon-bg);
+  border: 1px solid var(--icon-border);
   transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
 
 .icon-btn:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.1);
+  color: var(--icon-hover-color);
+  background: var(--icon-hover-bg);
   transform: translateY(-1px);
 }
 
@@ -193,9 +188,9 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   flex-direction: column;
   gap: 4px;
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(21, 61, 71, 0.98), rgba(13, 40, 47, 0.99));
-  border: 1px solid rgba(150, 205, 215, 0.16);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  background: var(--theme-menu-bg);
+  border: 1px solid var(--theme-menu-border);
+  box-shadow: var(--theme-menu-shadow);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
@@ -210,14 +205,14 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #d0d8dc;
+  color: var(--theme-item-color);
   font-size: 0.9rem;
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.theme-item:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
-.theme-item.is-active { background: rgba(91, 184, 245, 0.15); color: #5bb8f5; }
+.theme-item:hover { background: var(--theme-item-hover-bg); color: var(--theme-item-hover-color); }
+.theme-item.is-active { background: var(--theme-active-bg); color: var(--theme-active-color); }
 .theme-item svg { flex: none; }
 
 .account {
@@ -229,15 +224,15 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
 .login-link {
   padding: 8px 18px;
   border-radius: 999px;
-  background: linear-gradient(120deg, #9ad7e0, #b8a4e3);
-  color: #0a2a30;
+  background: var(--login-bg);
+  color: var(--login-color);
   font-weight: 600;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .login-link:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(154, 215, 224, 0.3);
+  box-shadow: var(--login-shadow);
 }
 
 .avatar {
@@ -258,10 +253,10 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   width: 40px;
   height: 40px;
   margin-left: 4px;
-  border: 1px solid rgba(150, 205, 215, 0.18);
+  border: 1px solid var(--nav-toggle-border);
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #d3eef2;
+  background: var(--nav-toggle-bg);
+  color: var(--nav-toggle-color);
   font-size: 19px;
   cursor: pointer;
 }
@@ -274,18 +269,18 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   align-items: center;
   justify-content: center;
   text-align: center;
-  background-color: #0e1730;
+  background-color: var(--hero-bg);
+  background-image: var(--hero-image, none);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  background-image: radial-gradient(circle at 30% 20%, #24314f 0%, #0b1020 60%);
   transition: background-image 0.6s ease;
 }
 
 .hero-mask {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(11, 16, 32, 0.35), rgba(11, 16, 32, 0.85));
+  background: var(--hero-mask);
 }
 
 .hero-content {
@@ -300,7 +295,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   font-size: clamp(2.4rem, 6vw, 4rem);
   line-height: 1.15;
   letter-spacing: 2px;
-  background: linear-gradient(120deg, #ffffff, var(--accent), var(--accent-2));
+  background: var(--hero-title-grad);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -331,9 +326,9 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
 .btn:hover { transform: translateY(-2px); }
 
 .btn-primary {
-  background: linear-gradient(120deg, var(--accent), var(--accent-2));
-  color: #08111f;
-  box-shadow: 0 8px 26px rgba(143, 211, 255, 0.25);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-color);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 /* ============================== 热门游戏板块 ============================== */
@@ -348,6 +343,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   text-align: center;
   font-size: clamp(1.6rem, 3vw, 2.2rem);
   letter-spacing: 1px;
+  color: var(--text);
 }
 
 .card-grid {
@@ -357,8 +353,8 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
 }
 
 .game-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
   border-radius: var(--radius);
   overflow: hidden;
   cursor: pointer;
@@ -368,15 +364,15 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
 .game-card:hover,
 .game-card:focus-visible {
   transform: translateY(-6px);
-  box-shadow: var(--shadow);
-  border-color: rgba(143, 211, 255, 0.4);
+  box-shadow: var(--card-hover-shadow);
+  border-color: var(--card-hover-border);
   outline: none;
 }
 
 .game-card-media {
   position: relative;
   aspect-ratio: 3 / 4;
-  background: linear-gradient(135deg, #1c2742, #0e1730);
+  background: var(--media-bg);
   overflow: hidden;
 }
 
@@ -399,7 +395,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   justify-content: center;
   font-size: 3rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.14);
+  color: var(--media-fallback-color);
   pointer-events: none;
 }
 
@@ -409,6 +405,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   margin: 0 0 6px;
   font-size: 1.05rem;
   line-height: 1.3;
+  color: var(--card-name-color);
 }
 
 .game-card-author {
@@ -440,7 +437,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
 .modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(4, 8, 18, 0.72);
+  background: var(--modal-backdrop);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -451,10 +448,10 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   width: min(880px, 100%);
   max-height: 90vh;
   overflow: auto;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: var(--modal-bg);
+  border: 1px solid var(--modal-border);
   border-radius: 20px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--modal-shadow);
   animation: modal-pop 0.25s ease;
 }
 
@@ -472,30 +469,30 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   height: 40px;
   border-radius: 50%;
   border: none;
-  background: rgba(0, 0, 0, 0.5);
-  color: #fff;
+  background: var(--modal-close-bg);
+  color: var(--modal-close-color);
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
   transition: background 0.2s ease;
 }
 
-.modal-close:hover { background: rgba(0, 0, 0, 0.75); }
+.modal-close:hover { background: var(--modal-close-hover); }
 
 .modal-img {
   width: 100%;
   max-height: 60vh;
   object-fit: cover;
-  background: #0e1730;
+  background: var(--media-bg);
 }
 
 .modal-body { padding: 24px 28px 32px; }
 
-.modal-title { margin: 0 0 8px; font-size: 1.6rem; }
+.modal-title { margin: 0 0 8px; font-size: 1.6rem; color: var(--text); }
 
 .modal-author { margin: 0 0 16px; color: var(--text-muted); }
 
-.modal-desc { margin: 0 0 24px; color: #c6d0e6; }
+.modal-desc { margin: 0 0 24px; color: var(--modal-desc-color); }
 
 /* ============================== 响应式：中屏隐藏搜索框 ============================== */
 @media (max-width: 1024px) {
@@ -522,12 +519,12 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
     align-items: stretch;
     gap: 4px;
     padding: 10px;
-    background: linear-gradient(180deg, rgba(21, 61, 71, 0.97), rgba(13, 40, 47, 0.98));
+    background: var(--mobile-menu-bg);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(150, 205, 215, 0.16);
+    border: 1px solid var(--mobile-menu-border);
     border-radius: 16px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--mobile-menu-shadow);
     max-height: 0;
     overflow: hidden;
     opacity: 0;
@@ -559,134 +556,4 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
-}
-
-/* ============================== 亮色主题（Ethereal 浅色） ============================== */
-html[data-theme="light"] {
-  --bg: #f4f7fb;
-  --surface: #ffffff;
-  --surface-2: #ffffff;
-  --text: #17212f;
-  --text-muted: #5c6b80;
-  --border: rgba(15, 45, 70, 0.10);
-  --shadow: 0 14px 44px rgba(23, 53, 85, 0.12);
-}
-
-html[data-theme="light"] body {
-  background-color: #f4f7fb;
-  background-image:
-    radial-gradient(1100px 560px at 12% -8%, rgba(94, 200, 210, 0.22), transparent 60%),
-    radial-gradient(1000px 560px at 100% 0%, rgba(150, 140, 220, 0.16), transparent 55%);
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  color: var(--text);
-}
-
-/* 导航：白色玻璃 */
-html[data-theme="light"] .navbar {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(246, 250, 253, 0.82));
-  border-color: rgba(15, 45, 70, 0.10);
-  box-shadow: 0 14px 38px rgba(23, 53, 85, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-html[data-theme="light"] .logo { color: #12303c; }
-html[data-theme="light"] .logo-mark {
-  color: #12808f;
-  background: linear-gradient(135deg, rgba(94, 200, 210, 0.22), rgba(150, 140, 220, 0.18));
-  border-color: rgba(18, 128, 143, 0.20);
-}
-html[data-theme="light"] .nav-menu a { color: #45596b; }
-html[data-theme="light"] .nav-menu a:hover,
-html[data-theme="light"] .nav-menu a:focus-visible { color: #0d2a33; background: rgba(18, 90, 110, 0.08); }
-html[data-theme="light"] .nav-search {
-  color: #6b8490;
-  background: rgba(255, 255, 255, 0.8);
-  border-color: rgba(15, 45, 70, 0.14);
-}
-html[data-theme="light"] .nav-search input { color: #17212f; }
-html[data-theme="light"] .nav-search input::placeholder { color: #90a3af; }
-html[data-theme="light"] .icon-btn {
-  color: #29505c;
-  background: rgba(18, 90, 110, 0.06);
-  border-color: rgba(15, 45, 70, 0.12);
-}
-html[data-theme="light"] .icon-btn:hover { color: #0d2a33; background: rgba(18, 90, 110, 0.12); }
-html[data-theme="light"] .login-link {
-  background: linear-gradient(120deg, #46b8c6, #8a7be0);
-  color: #ffffff;
-  box-shadow: 0 8px 20px rgba(70, 184, 198, 0.28);
-}
-
-/* 主题菜单：浅色 */
-html[data-theme="light"] .theme-menu {
-  background: #ffffff;
-  border-color: rgba(15, 45, 70, 0.12);
-  box-shadow: 0 18px 44px rgba(23, 53, 85, 0.20);
-}
-html[data-theme="light"] .theme-item { color: #45596b; }
-html[data-theme="light"] .theme-item:hover { background: rgba(18, 90, 110, 0.07); color: #0d2a33; }
-html[data-theme="light"] .theme-item.is-active { background: rgba(70, 184, 198, 0.16); color: #127f8d; }
-
-/* 主板块：柔和渐变光晕 */
-html[data-theme="light"] .hero {
-  background-color: #e9f2f7;
-  background-image:
-    radial-gradient(700px 420px at 22% 18%, rgba(94, 200, 210, 0.28), transparent 60%),
-    radial-gradient(760px 460px at 82% 30%, rgba(150, 140, 220, 0.22), transparent 60%),
-    linear-gradient(180deg, #f7fbfd 0%, #e7f1f6 100%);
-}
-html[data-theme="light"] .hero-mask {
-  background: linear-gradient(180deg, rgba(247, 250, 253, 0.25), rgba(232, 240, 246, 0.72));
-}
-html[data-theme="light"] .hero-title {
-  background: linear-gradient(120deg, #0f2f3a, #1f8a9c, #6b5bb0);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-html[data-theme="light"] .hero-subtitle { color: #4a6172; }
-
-/* 板块标题 */
-html[data-theme="light"] .section-title { color: #17212f; }
-
-/* 卡片 */
-html[data-theme="light"] .game-card {
-  background: #ffffff;
-  border-color: rgba(15, 45, 70, 0.08);
-  box-shadow: 0 10px 28px rgba(23, 53, 85, 0.10);
-}
-html[data-theme="light"] .game-card:hover,
-html[data-theme="light"] .game-card:focus-visible {
-  box-shadow: 0 18px 40px rgba(23, 53, 85, 0.18);
-  border-color: rgba(70, 184, 198, 0.5);
-}
-html[data-theme="light"] .game-card-media { background: linear-gradient(135deg, #eaf2f7, #dbe8f1); }
-html[data-theme="light"] .game-card-fallback { color: rgba(20, 40, 60, 0.10); }
-html[data-theme="light"] .game-card-name { color: #17212f; }
-html[data-theme="light"] .game-card-author { color: var(--text-muted); }
-html[data-theme="light"] .game-empty { color: var(--text-muted); }
-
-/* 占位封面在亮色下反相为浅蓝调，避免深色块突兀 */
-html[data-theme="light"] .game-card-media img[src*="placeholder"],
-html[data-theme="light"] .modal-img[src*="placeholder"] {
-  filter: invert(1) hue-rotate(180deg) saturate(0.85) brightness(1.05);
-}
-
-/* 模态 */
-html[data-theme="light"] .modal-backdrop { background: rgba(23, 40, 60, 0.42); }
-html[data-theme="light"] .modal-dialog {
-  background: #ffffff;
-  border-color: rgba(15, 45, 70, 0.08);
-  box-shadow: 0 24px 60px rgba(23, 53, 85, 0.28);
-}
-html[data-theme="light"] .modal-title { color: #17212f; }
-html[data-theme="light"] .modal-author { color: var(--text-muted); }
-html[data-theme="light"] .modal-desc { color: #3c4d5e; }
-
-/* 移动端下拉菜单：浅色 */
-@media (max-width: 767px) {
-  html[data-theme="light"] .nav-menu {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(244, 248, 252, 0.99));
-    border-color: rgba(15, 45, 70, 0.12);
-    box-shadow: 0 18px 44px rgba(23, 53, 85, 0.20);
-  }
 }
