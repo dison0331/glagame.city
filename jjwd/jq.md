@@ -14,9 +14,9 @@
     "context_docs": ["docs/main-index.md", "docs/idea.md", "docs/developpage.md"],
     "site_system": {
       "main": "galgame.city（本项目，主站 V1）",
-      "forum": "bbc.galgame.city",
-      "about": "blog.yousb.top",
-      "deploy": "p.galgame.city（PHP 7.4 静态部署站，另行搭建）"
+      "forum": "/bbc（主站站内路由）",
+      "about": "/about（主站站内路由）",
+      "deploy": "p.galgame.city（PHP 7.4 部署站，另行搭建）"
     }
   },
 
@@ -36,7 +36,7 @@
   "stack": {
     "type": "static-frontend",
     "html": "纯 HTML5（语义化，无内联样式）",
-    "css": "原生 CSS3（单文件 assets/css/style.css，含 768px 断点）",
+    "css": "原生 CSS3（结构在 assets/css/style.css；主题变量拆分到 theme-dark.css / theme-light.css；含 768px 断点）",
     "js": "原生 ES5 兼容 JavaScript（无构建、无依赖、无框架，模块以全局对象挂载）",
     "data": "静态 JSON（data/hot.json、data/all.json）",
     "build": "无（无需编译）",
@@ -48,22 +48,32 @@
     "HTML 与 CSS 必须分离，禁止内联 style 属性承载主题样式。",
     "响应式断点为 768px：<768 移动端折叠菜单，>=768 桌面端。CSS 与 JS 必须一致（config.navBreakpoint）。",
     "游戏数据字段固定为 name/img/author/desc/link 五项，均为 string。",
-    "导航「关于」固定指向 https://blog.yousb.top（历史误写 WP.yousb.top，勿回退）。",
-    "「论坛」指向 https://bbc.galgame.city。",
+    "导航「关于」指向站内路由 /about（历史曾误指 blog.yousb.top / WP.yousb.top，已改为站内）。",
+    "「论坛」指向站内路由 /bbc。",
     "必须通过 HTTP 访问以加载 JSON；file:// 下 fetch 被拦截属预期行为。",
     "仅原生实现，不引入框架/构建链，除非后续明确升级。"
   ],
 
   "directory_tree": {
     "index.html": "主页面结构",
+    "about/index.html": "关于页（/about）",
+    "bbc/index.html": "论坛页（/bbc）",
+    "hot/index.html": "热门游戏页（/hot）",
+    "login/index.html": "登录页（/login）",
+    "register/index.html": "注册页（/register）",
+    "uc/index.html": "用户后台（/uc，占位）",
+    "console/index.html": "管理后台（/console，占位）",
     "VERSION": "版本号纯文本",
     "README.md": "使用与开发说明",
     "CHANGELOG.md": "更新日志",
     "serve.py": "本地预览服务器（带自动热重载）",
-    "assets/css/style.css": "全部样式",
+    "assets/css/style.css": "结构样式（布局/尺寸/动效/排版，颜色用 var）",
+    "assets/css/theme-dark.css": "暗色主题变量（兼 :root 兜底）",
+    "assets/css/theme-light.css": "亮色主题变量（暖米黄底 + 蓝紫主色）",
     "assets/js/config.js": "站点配置（唯一配置入口）",
     "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
     "assets/js/hotgames.js": "热门游戏模块 window.HotGames",
+    "assets/js/theme.js": "主题切换模块（light/dark/system，写 html[data-theme]）",
     "assets/js/main.js": "入口编排（IIFE，DOMContentLoaded 启动）",
     "assets/img/placeholder.svg": "封面占位图",
     "data/hot.json": "热门游戏数据数组",
@@ -78,7 +88,7 @@
       "role": "页面骨架",
       "key_nodes": {
         "header": "#navbar > .nav-inner > .logo + #navToggle + #navMenu",
-        "nav_links": ["/ 首页", "https://bbc.galgame.city 论坛", "#hotgames 热门游戏", "https://blog.yousb.top 关于"],
+        "nav_links": ["/ 首页", "/bbc 论坛", "/hot 热门游戏", "/about 关于"],
         "account": "#account（未登录显示 .login-link「登陆」；登录后应注入头像+用户名）",
         "hero": "#hero > .hero-mask + .hero-content > #mainTitle + #mainSubtitle + .hero-actions",
         "hotgames": "#hotgames > .section-title + #hotGamesGrid",
@@ -89,9 +99,11 @@
     },
     {
       "path": "assets/css/style.css",
-      "role": "样式",
-      "sections": ["variables(:root)", "navbar", "hero", "btn", "hotgames/card-grid", "modal", "@media max-width:767px", "@media prefers-reduced-motion"],
-      "key_classes": [".navbar", ".navbar.is-hidden", ".nav-toggle", ".nav-menu", ".nav-menu.is-open", ".hero", ".hero-mask", ".btn-primary", ".card-grid", ".game-card", ".game-card-media", ".game-card-fallback", ".modal", ".modal-dialog"],
+      "role": "结构样式（只放布局/尺寸/动效/排版，颜色一律用 var(--xxx)）",
+      "sections": ["navbar", "hero", "btn", "auth 登录/注册表单", "hotgames/card-grid", "modal", "@media max-width:767px", "@media prefers-reduced-motion"],
+      "key_classes": [".navbar", ".navbar.is-hidden", ".nav-toggle", ".nav-menu", ".nav-menu.is-open", ".hero", ".hero-mask", ".btn-primary", ".auth", ".auth-card", ".auth-form", ".field", ".field-input", ".card-grid", ".game-card", ".game-card-media", ".game-card-fallback", ".modal", ".modal-dialog"],
+      "theme_files": ["assets/css/theme-dark.css（暗色变量，兼 :root 兜底）", "assets/css/theme-light.css（亮色变量）"],
+      "theme_switch": "assets/js/theme.js 给 <html> 写 data-theme=light|dark，主题文件用 html[data-theme=...] 生效；<head> 依次引入 style → theme-dark → theme-light",
       "breakpoint": "767px（与 JS 的 <768 语义一致）"
     },
     {
@@ -173,9 +185,9 @@
 
   "navigation_map": {
     "首页": "/",
-    "论坛": "https://bbc.galgame.city",
-    "热门游戏": "#hotgames",
-    "关于": "https://blog.yousb.top",
+    "论坛": "/bbc",
+    "热门游戏": "/hot",
+    "关于": "/about",
     "开始探索": "#hotgames"
   },
 
@@ -205,7 +217,7 @@
     "补充真实游戏封面与数据，替换 placeholder.svg。",
     "按 idea.md 实现「全部游戏」板块与单个游戏/用户/评论页面。",
     "部署站 p.galgame.city（PHP 7.4）单独搭建。",
-    "后续评论功能选型（Giscus 或自建 PHP）。"
+    "后续评论功能用自建 PHP 实现（不采用 Giscus）。"
   ],
 
   "known_notes": [

@@ -103,4 +103,20 @@ html[data-theme="dark"] {
   --mobile-menu-bg: linear-gradient(180deg, rgba(22, 44, 70, 0.97), rgba(11, 24, 44, 0.98));
   --mobile-menu-border: rgba(150, 205, 235, 0.16);
   --mobile-menu-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+
+  /* 登录 / 注册卡片（玻璃面板） */
+  --auth-bg: linear-gradient(180deg, rgba(22, 44, 70, 0.66), rgba(11, 24, 44, 0.72));
+  --auth-border: rgba(150, 205, 235, 0.16);
+  --auth-shadow: 0 24px 60px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+
+  /* 表单输入框 */
+  --field-bg: rgba(8, 22, 38, 0.55);
+  --field-border: rgba(150, 205, 235, 0.16);
+  --field-focus-border: rgba(150, 215, 245, 0.45);
+  --field-focus-bg: rgba(8, 22, 38, 0.72);
+  --field-focus-ring: rgba(143, 211, 255, 0.14);
+  --field-color: #d6e6f2;
+  --field-placeholder: #7f97ad;
+  --danger: #ff6b6b;
 }

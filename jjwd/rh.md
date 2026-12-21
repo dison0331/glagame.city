@@ -12,11 +12,9 @@
 - 目的：一个把 Galgame 收录、展示出来的网站主站首页。
 - 依据：完全按 `docs/main-index.md` 的需求搭的骨架。
 - 形态：**纯静态站点**——HTML + CSS + 原生 JS + JSON 数据，**没有框架、没有构建步骤、没有依赖**。解压/克隆下来就能跑（但要通过 HTTP 访问，见下文）。
-- 站点体系（一个主站 + 几个子站）：
-  - 主站 `galgame.city` —— 就是本项目；
-  - 论坛 `bbc.galgame.city`；
-  - 关于 `blog.yousb.top`（导航「关于」固定指这里）；
-  - 部署站 `p.galgame.city` —— 免费静态 HTML 部署站，用 PHP 7.4，将来单独搭。
+- 站点体系（一个主站 + 一个独立部署站）：
+  - 主站 `galgame.city` —— 就是本项目（论坛 `/bbc`、关于 `/about` 是主站的站内页面）；
+  - 部署站 `p.galgame.city` —— 用 PHP 7.4 的 GalGame 部署站（托管用户免费部署的静态 HTML 作品），将来单独搭。
 
 ---
 
@@ -40,15 +38,25 @@ python -m http.server 8000  # 无热重载
 
 ```
 index.html                    页面结构（骨架，样式全靠外部 CSS）
+about/index.html              关于页（/about）
+bbc/index.html                论坛页（/bbc）
+hot/index.html                热门游戏页（/hot）
+login/index.html              登录页（/login）
+register/index.html           注册页（/register）
+uc/index.html                 用户后台（/uc，占位）
+console/index.html            管理后台（/console，占位）
 VERSION                       版本号（当前 0.1.0）
 README.md                     使用说明（给人看的简版）
 CHANGELOG.md                  更新日志
 serve.py                      本地预览服务器（Python 3.12，带自动热重载）
 assets/
-  css/style.css               全部样式（含 768px 断点）
+  css/style.css               结构样式（布局/尺寸/动效/排版，含 768px 断点）
+  css/theme-dark.css          暗色主题变量（兼 :root 兜底）
+  css/theme-light.css         亮色主题变量（暖米黄底 + 蓝紫主色）
   js/config.js                站点配置（改标题/背景/数据地址都在这里）
   js/menu.js                  顶部菜单：自适应折叠 + 滚动收起/滑出
   js/hotgames.js              热门游戏：读 JSON、渲染卡片、点击放大
+  js/theme.js                 主题切换（亮 / 暗 / 系统）
   js/main.js                  入口：设置标题、背景轮换、启动上面两个模块
   img/placeholder.svg         封面占位图（还没有真实封面时用它）
 data/
@@ -92,7 +100,7 @@ jjwd/                         交接文档（就是本目录）
 1. **HTML 和 CSS 必须分离**：主题样式写进 `assets/css/style.css`，不要往 HTML 里塞内联 `style`。
 2. **断点是 768px**：`<768` 走手机逻辑，`>=768` 走桌面逻辑。CSS 和 JS 里的数字必须对齐（JS 用 `config.navBreakpoint`）。
 3. **数据字段固定五个**：`name / img / author / desc / link`，都是字符串。别的模块将来也按这个契约读数据。
-4. **导航链接别乱改**：论坛=`bbc.galgame.city`，关于=`blog.yousb.top`（历史上被误写成过 `WP.yousb.top`，已纠正，别改回去）。
+4. **导航链接别乱改**：论坛=`/bbc`，关于=`/about`（主站站内路由，不走 bbc.galgame.city / blog.yousb.top 等外部域名）。
 5. **必须用服务器访问**：不要双击 `index.html`，否则热门游戏会显示「加载失败」提示——那是正常现象，不是 bug。
 6. **保持零依赖**：目前刻意不用任何框架和构建工具，方便部署到宝塔/静态空间。要升级请集体决策。
 
@@ -119,8 +127,8 @@ jjwd/                         交接文档（就是本目录）
 - **真实封面**：把 `placeholder.svg` 换成真图，或把 JSON 里的 `img` 指向真实图片。
 - **全部游戏板块**：`data/all.json` 已经准备好，将来加一个「全部游戏」板块读取它；可以复用 `hotgames.js` 的卡片逻辑。
 - **详情页/评论/个人中心**：按 `docs/idea.md` 的规划，主站还要有「单个游戏 / 单个用户 / 评论(Review) / 注册 / 个人中心」等页面，这些需要接 **PHP 7.4 后端**，属于后续工程。
-- **部署站**：`p.galgame.city`（PHP 7.4 静态部署站）是独立项目，见 `docs/developpage.md`，单独搭。
-- **评论选型**：将来评论功能可以选 Giscus（省事）或自建 PHP。
+- **部署站**：`p.galgame.city`（PHP 7.4 部署站）是独立项目，见 `docs/developpage.md`，单独搭。
+- **评论选型**：评论功能用自建 PHP 实现（不采用 Giscus）。
 
 ---
 

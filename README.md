@@ -9,17 +9,27 @@
 ```
 /
 ├── index.html              # 主页面（结构语义化，无内联样式）
+├── about/index.html        # 关于页（/about）
+├── bbc/index.html          # 论坛页（/bbc）
+├── hot/index.html          # 热门游戏页（/hot）
+├── login/index.html        # 登录页（/login）
+├── register/index.html     # 注册页（/register）
+├── uc/index.html           # 用户后台（/uc，占位）
+├── console/index.html      # 管理后台（/console，占位）
 ├── VERSION                 # 版本号（三段式 MAJOR.MINOR.PATCH）
 ├── README.md               # 本文件
 ├── CHANGELOG.md            # 更新日志
 ├── serve.py                # 本地预览服务器（Python 3.12，带自动热重载）
 ├── assets/
 │   ├── css/
-│   │   └── style.css       # 全部样式，< 768px 断点自适应
+│   │   ├── style.css       # 结构样式（布局/尺寸/动效/排版，< 768px 断点）
+│   │   ├── theme-dark.css  # 暗色主题变量（兼 :root 兜底）
+│   │   └── theme-light.css # 亮色主题变量（暖米黄底 + 蓝紫主色）
 │   ├── js/
 │   │   ├── config.js       # 站点配置（标题/副标题/背景/数据地址）
 │   │   ├── menu.js         # 自适应菜单 + 滚动收起/滑出
 │   │   ├── hotgames.js     # 热门游戏渲染 + 卡片放大
+│   │   ├── theme.js        # 主题切换（亮/暗/系统）
 │   │   └── main.js         # 入口：注入站点信息、背景轮换、初始化模块
 │   └── img/
 │       └── placeholder.svg # 封面占位图
@@ -72,7 +82,7 @@ python -m http.server 8000
 
 - 主站 V1 为静态资源，可直接托管于任意静态服务器 / 宝塔面板站点根目录。
 - 部署站（`p.galgame.city`）为 PHP 7.4 项目，详见 `docs/developpage.md`，后续单独搭建。
-- 统一登录继承主站点，导航「关于」固定指向 `https://blog.yousb.top`。
+- 统一登录继承主站点；主站导航使用站内路由（关于 `/about`、论坛 `/bbc`）。
 
 ## 交接
 

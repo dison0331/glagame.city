@@ -331,6 +331,96 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   box-shadow: var(--btn-primary-shadow);
 }
 
+.btn-block { width: 100%; }
+
+/* ============================== 登录 / 注册 表单 ============================== */
+.auth {
+  min-height: calc(100vh - var(--nav-h));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
+}
+
+.auth-card {
+  width: min(420px, 100%);
+  padding: 40px 36px;
+  border-radius: 22px;
+  background: var(--auth-bg);
+  border: 1px solid var(--auth-border);
+  box-shadow: var(--auth-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+}
+
+.auth-title {
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 1.9rem;
+  letter-spacing: 1px;
+  color: var(--text);
+}
+
+.auth-subtitle {
+  margin: 0 0 28px;
+  text-align: center;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+
+.auth-form { display: flex; flex-direction: column; gap: 18px; }
+
+.field { display: flex; flex-direction: column; gap: 8px; }
+
+.field-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.field-input {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--field-border);
+  background: var(--field-bg);
+  color: var(--field-color);
+  font-size: 0.98rem;
+  outline: none;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.field-input::placeholder { color: var(--field-placeholder); }
+
+.field-input:focus {
+  border-color: var(--field-focus-border);
+  background: var(--field-focus-bg);
+  box-shadow: 0 0 0 3px var(--field-focus-ring);
+}
+
+.field-error {
+  margin: -6px 0 0;
+  font-size: 0.88rem;
+  color: var(--danger);
+}
+
+.auth-links {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 22px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.auth-links a {
+  color: var(--accent);
+  font-weight: 600;
+  transition: opacity 0.2s ease;
+}
+
+.auth-links a:hover { opacity: 0.8; }
+
 /* ============================== 热门游戏板块 ============================== */
 .hotgames {
   max-width: var(--maxw);
@@ -550,6 +640,9 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   }
 
   .modal-body { padding: 20px; }
+
+  .auth { padding: 32px 16px; }
+  .auth-card { padding: 32px 24px; }
 }
 
 /* 尊重用户的「减少动效」偏好 */
