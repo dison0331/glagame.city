@@ -25,12 +25,12 @@
 因为页面要用 `fetch` 读 JSON，**直接双击 `index.html` 会失败**（浏览器安全策略拦截 `file://` 的跨文件读取）。必须起一个本地服务器：
 
 ```bash
-python serve.py            # 推荐，默认 http://127.0.0.1:8000
+python serve.py            # 推荐，默认 http://127.0.0.1:8000（带自动热重载）
 # 或
-python -m http.server 8000
+python -m http.server 8000  # 无热重载
 ```
 
-然后浏览器打开 <http://127.0.0.1:8000/>。想要别的端口：`python serve.py 8080`。
+然后浏览器打开 <http://127.0.0.1:8000/>。想要别的端口：`python serve.py 8080`。修改文件保存后浏览器会自动刷新（自动热重载），不想用时加 `--no-reload`。
 
 判断成功的标志：主板块有标题和「开始探索」按钮；往下滚能看到「热门游戏」的 6 个卡片；点卡片会放大弹出详情，右上角 X 或按 ESC 关闭；把窗口缩到 768px 以下，右上角出现「☰」伸缩按钮。
 
@@ -43,7 +43,7 @@ index.html                    页面结构（骨架，样式全靠外部 CSS）
 VERSION                       版本号（当前 0.1.0）
 README.md                     使用说明（给人看的简版）
 CHANGELOG.md                  更新日志
-serve.py                      本地预览服务器（Python 3.12）
+serve.py                      本地预览服务器（Python 3.12，带自动热重载）
 assets/
   css/style.css               全部样式（含 768px 断点）
   js/config.js                站点配置（改标题/背景/数据地址都在这里）

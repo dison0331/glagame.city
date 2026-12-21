@@ -12,7 +12,7 @@
 ├── VERSION                 # 版本号（三段式 MAJOR.MINOR.PATCH）
 ├── README.md               # 本文件
 ├── CHANGELOG.md            # 更新日志
-├── serve.py                # 本地预览服务器（Python 3.12）
+├── serve.py                # 本地预览服务器（Python 3.12，带自动热重载）
 ├── assets/
 │   ├── css/
 │   │   └── style.css       # 全部样式，< 768px 断点自适应
@@ -37,16 +37,19 @@
 > 由于页面通过 `fetch` 读取 JSON，**请用 HTTP 服务访问，不要直接双击打开 `index.html`**（`file://` 下 fetch 会被浏览器拦截）。
 
 ```bash
-# 方式一：项目自带脚本（推荐）
+# 方式一：项目自带脚本（推荐，带自动热重载）
 python serve.py            # 默认 http://127.0.0.1:8000
 
-# 方式二：Python 标准库
+# 方式二：Python 标准库（无热重载）
 python -m http.server 8000
 ```
+**建议使用虚拟环境**
 
 浏览器打开 <http://127.0.0.1:8000/> 即可。
 
-建议使用虚拟环境
+**自动热重载**：使用 `serve.py` 时，修改 `html/css/js/json` 或图片等文件并保存后，浏览器会自动刷新，无需手动 F5。关闭热重载：`python serve.py --no-reload`；换端口：`python serve.py 8080`。
+
+
 
 ## 如何新增/修改游戏
 

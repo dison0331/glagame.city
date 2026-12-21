@@ -17,9 +17,10 @@
 
 ## 项目构想
     项目是一个 GalGame 收录展示网站体系，由主站与多个子站组成：
+        - 网站域名：galgame.city
         - 主站 galgame.city：GalGame 收录展示、社区入口
-        - 论坛 bbc.galgame.city：社区论坛
-        - 关于 blog.yousb.top：关于页面
+        - 论坛 galgame.city/bbc（路由 /bbc）：社区论坛
+        - 关于 galgame.city/about（路由 /about）：关于页面
         - 部署站 p.galgame.city：免费静态 HTML GalGame 部署站点（PHP 7.4）
 
     主站（galgame.city）主要功能
@@ -37,21 +38,31 @@
             3.2 展示登录User
         4. 注册
             4.1 User可以注册
-        5. 个人中心
+        5. 个人中心（用户后台 /uc）
             5.1 展示个人中心
             5.2 修改个人信息
             5.3 修改密码
             5.4 修改头像
             5.5 修改个人中心背景
 
+## 页面与路由（域名 galgame.city）
+    前台页面：
+        - 主页：/
+        - 热门游戏：/hot
+        - 论坛：/bbc
+        - 关于：/about
+    后台：
+        - 用户后台：/uc
+        - 管理后台：/console
+
 ## 主站页面与导航（主站点 V1）
     - CSS 与 HTML 文件分离
     - 顶部菜单栏
         - 左侧为网站 logo；右侧为按钮：
             - “首页” → /
-            - “论坛” → bbc.galgame.city
-            - “热门游戏” → #hotgames
-            - “关于” → blog.yousb.top
+            - “论坛” → /bbc
+            - “热门游戏” → /hot
+            - “关于” → /about
         - 账户信息：头像 + 用户名（未登录时显示“登陆”二字）
         - 移动端（窄设备，页面宽度 < 768px）：右侧按钮变为伸缩菜单按钮
         - 菜单动效：用户向下滚动时菜单自动回缩；向上回滚一定距离后自动滑出

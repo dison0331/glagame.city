@@ -40,7 +40,7 @@
     "js": "原生 ES5 兼容 JavaScript（无构建、无依赖、无框架，模块以全局对象挂载）",
     "data": "静态 JSON（data/hot.json、data/all.json）",
     "build": "无（无需编译）",
-    "dev_server": "serve.py（Python 3.12，禁用缓存）或 python -m http.server",
+    "dev_server": "serve.py（Python 3.12，禁用缓存，内置自动热重载，--no-reload 可关）或 python -m http.server",
     "backend_future": "PHP 7.4（兼容宝塔面板）"
   },
 
@@ -59,7 +59,7 @@
     "VERSION": "版本号纯文本",
     "README.md": "使用与开发说明",
     "CHANGELOG.md": "更新日志",
-    "serve.py": "本地预览服务器",
+    "serve.py": "本地预览服务器（带自动热重载）",
     "assets/css/style.css": "全部样式",
     "assets/js/config.js": "站点配置（唯一配置入口）",
     "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
@@ -147,9 +147,14 @@
     },
     {
       "path": "serve.py",
-      "role": "本地静态服务器",
+      "role": "本地静态服务器（带自动热重载）",
       "default_port": 8000,
-      "notes": "Cache-Control: no-store；用法 python serve.py [port]"
+      "endpoints": {
+        "/__reload": "SSE 端点，文件变化时下发 data: reload",
+        "/<任意 html>": "所有 html 响应自动在 </body> 前注入客户端热重载脚本"
+      },
+      "behavior": "后台线程每 0.5s 轮询 html/css/js/json/图片 mtime，变化即广播刷新；--no-reload 关闭",
+      "notes": "Cache-Control: no-store；仅本地开发用，生产不需要；用法 python serve.py [port] [--no-reload]"
     }
   ],
 

@@ -11,4 +11,6 @@
 - 主板块：半透明蒙版、背景每次刷新轮换、站点标题 `{main_title}` 与简介、`开始探索` 按钮。
 - 热门游戏板块（`id=hotgames`）：读取 `data/hot.json` 渲染窗格，点击放大（含关闭 X、简介、跳转按钮），设备自适应。
 - 数据契约：`data/hot.json` / `data/all.json`，字段 `name/img/author/desc/link`。
+- 本地预览 `serve.py` 支持自动热重载：修改 html/css/js/json 等文件后浏览器自动刷新，`--no-reload` 可关闭。
+- 主导航改为站内路由（`/` `/hot` `/bbc` `/about`），新增对应路由占位页及后台占位页（`/uc` `/console`）。
 - 交接文档：`jjwd/jq.md`（机器交接版）、`jjwd/rh.md`（人话交接版）。
