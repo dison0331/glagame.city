@@ -13,4 +13,5 @@
 - 数据契约：`data/hot.json` / `data/all.json`，字段 `name/img/author/desc/link`。
 - 本地预览 `serve.py` 支持自动热重载：修改 html/css/js/json 等文件后浏览器自动刷新，`--no-reload` 可关闭。
 - 主导航改为站内路由（`/` `/hot` `/bbc` `/about`），新增对应路由占位页及后台占位页（`/uc` `/console`）。
+- 新增亮/暗/系统主题切换（按钮 + 下拉菜单，记忆选择）；精修亮色主题（柔和背景光晕、白玻璃导航、渐变 hero、浅色占位封面）。
 - 交接文档：`jjwd/jq.md`（机器交接版）、`jjwd/rh.md`（人话交接版）。
