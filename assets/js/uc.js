@@ -1,13 +1,15 @@
 /**
  * 用户后台 /uc —— 交互脚本（仅 uc 页使用）
  * 原生 JS，零依赖：
- *  - 标签页切换（详情 / 通知配置 / 应用授权 / 个人令牌 / 通行密钥 / 身份认证 / 登录设备）
- *  - 侧边栏「消息」子菜单折叠、底部用户菜单展开/收起
- *  - 「编辑」下拉（修改资料 / 修改密码）与三个弹窗（编辑资料 / 密码修改 / 修改电子邮箱）
+ *  - 侧边栏视图切换（我的 = /uc/?view=profile&tab=…，消息 = /uc/?view=notifications）
+ *  - 标签页切换（详情 / 通知配置 / 身份认证 / 登录设备），URL ?tab= 持久化
+ *  - 消息中心（空数据；未读/已读切换、选择、删除、标记已读）
+ *  - 底部用户菜单展开/收起、「编辑」下拉（修改资料 / 修改密码）与三个弹窗
+ *    （编辑资料 / 密码修改 / 修改电子邮箱）
  *  - 密码显隐切换、验证码倒计时、Ctrl+Enter 提交、Esc 关闭、弹窗层级管理
  *  - 移动端侧边栏抽屉（< 768px：汉堡按钮 + 遮罩）
- *  - 主题切换（复用 theme.js 的 localStorage key 'site-theme'）
- *  - 表单前端校验（后端未接入，仅演示提示）
+ *  - 主题切换（读写 site-theme；当前为独立实现，后续统一改为调用 window.Theme）
+ *  - 退出登录（清除 site-auth）与表单前端校验（后端未接入，仅演示提示）
  */
 (function () {
   'use strict';
@@ -318,6 +320,17 @@
     renderMessages();
   }
 
+  /* ---------- 退出登录 ---------- */
+  function initLogout() {
+    var btn = $('#ucLogout');
+    if (!btn) return;
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (window.Auth) window.Auth.logout();
+      window.location.href = '/login';
+    });
+  }
+
   /* ---------- 占位入口 ---------- */
   function initPlaceholders() {
     $all('[data-placeholder]').forEach(function (el) {
@@ -404,6 +417,14 @@
       b.addEventListener('click', function () { applyTheme(b.getAttribute('data-set-theme')); });
     });
     syncThemeBtns();
+
+    // 选中「跟随系统」时，系统在浅色/深色间切换要实时跟随
+    var mql = window.matchMedia('(prefers-color-scheme: dark)');
+    var onSysChange = function () {
+      if (currentChoice() === 'system') applyTheme('system');
+    };
+    if (mql.addEventListener) mql.addEventListener('change', onSysChange);
+    else if (mql.addListener) mql.addListener(onSysChange);
   }
 
   /* ---------- 弹窗管理 ---------- */
@@ -730,6 +751,7 @@
     initViewNav();
     initMessages();
     initPlaceholders();
+    initLogout();
     initUserMenu();
     initTheme();
     initEditMenu();

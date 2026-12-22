@@ -70,8 +70,13 @@ desktop.ini
 
 # ---------- 工具 / agent 本地目录 ----------
 .codeartsdoer/
-.security/
-.trae/
-
 codeagent-memory-export12.md
 .codeagent-memory-export.md
+.security/
+.trae/
+.workuddy/
+
+# ---------- Agent 协作交流文件（不进版本库） ----------
+/uc/chat.md
+/uc/work.md
+/uc/out.md

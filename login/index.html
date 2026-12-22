@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/assets/css/style.css" />
   <link rel="stylesheet" href="/assets/css/theme-dark.css" />
   <link rel="stylesheet" href="/assets/css/theme-light.css" />
+  <script src="/assets/js/auth.js"></script>
   <script src="/assets/js/theme.js"></script>
 </head>
 <body>
@@ -120,7 +121,13 @@
           if (!u) { show('请输入邮箱或用户名'); username.focus(); return; }
           if (!p) { show('请输入密码'); password.focus(); return; }
 
-          // 统一登录后端（PHP 7.4）尚未接入，接入后此处改为提交凭证
+          // 统一登录后端（PHP 7.4）尚未接入：演示阶段先写入本地登录标记，
+          // 再跳回 redirect 指向的受保护页面（默认 /uc/）。
+          if (window.Auth) {
+            window.Auth.login({ username: u, email: u.indexOf('@') > -1 ? u : '' });
+            window.location.href = window.Auth.safeRedirect('/uc/');
+            return;
+          }
           show('登录接口尚未接入后端，敬请期待');
         });
       }

@@ -66,24 +66,6 @@
   background: var(--navlink-hover-bg);
   font-weight: 600;
 }
-.uc-caret { margin-left: auto; transition: transform 0.2s ease; }
-.uc-nav-item[aria-expanded="false"] .uc-caret { transform: rotate(-90deg); }
-
-.uc-subnav { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px; }
-.uc-subnav[hidden] { display: none; }
-.uc-subnav-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 10px 9px 36px;
-  border-radius: 8px;
-  color: var(--navlink-color);
-  font-size: 0.86rem;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.uc-subnav-item svg { flex: none; }
-.uc-subnav-item:hover { color: var(--navlink-hover-color); background: var(--navlink-hover-bg); }
-
 .uc-nav-label {
   margin: 16px 0 6px;
   padding: 0 10px;

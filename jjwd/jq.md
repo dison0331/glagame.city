@@ -71,6 +71,7 @@
     "assets/css/theme-dark.css": "暗色主题变量（兼 :root 兜底）",
     "assets/css/theme-light.css": "亮色主题变量（暖米黄底 + 蓝紫主色）",
     "assets/css/uc.css": "用户后台 /uc 页面级样式（左侧栏 + 顶栏 + 标签页 + 弹窗，断点 768px）",
+    "assets/js/auth.js": "登录态演示与页面守卫（window.Auth：KEY='site-auth'，get/isLoggedIn/login/logout/requireLogin/loginUrl/safeRedirect）",
     "assets/js/config.js": "站点配置（唯一配置入口）",
     "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
     "assets/js/hotgames.js": "热门游戏模块 window.HotGames",
@@ -174,7 +175,24 @@
         "footer": ".uc-footer（Powered by 雾港·纸月）"
       },
       "responsive": "< 768px 侧边栏转抽屉（#ucMenuBtn + #ucScrim），显示 .uc-mobile-bar",
-      "notes": "数据为静态示例（风铃 / dison0331）；编辑保存仅前端回写显示，后端未接入。"
+      "auth_guard": "head 同步加载 auth.js 并调用 Auth.requireLogin()；未登录 location.replace('/login?redirect=' + encodeURIComponent(pathname + search))",
+      "notes": "数据为静态示例（显示名称 风铃 / 用户名 demouser / 邮箱 demouse@example.com）；编辑保存仅前端回写显示，后端未接入；退出登录 #ucLogout 清除 site-auth 后跳 /login。"
+    },
+    {
+      "path": "assets/js/auth.js",
+      "role": "登录态演示与页面守卫（全局 window.Auth）",
+      "storage_key": "site-auth",
+      "storage_shape": {"loggedIn": "boolean", "username": "string", "email": "string", "loginAt": "number(ms)"},
+      "api": {
+        "get": "返回登录标记对象或 null",
+        "isLoggedIn": "boolean",
+        "login": "login({username,email}) 写入 localStorage['site-auth'] 并返回数据",
+        "logout": "移除 localStorage['site-auth']",
+        "loginUrl": "返回 '/login?redirect=' + encodeURIComponent(pathname + search)",
+        "requireLogin": "未登录时 location.replace 到登录地址并返回 false；已登录返回 true",
+        "safeRedirect": "读取 ?redirect=，仅允许站内绝对路径（/ 开头且非 // 或 /\\），否则返回 fallback（默认 /uc/）"
+      },
+      "notes": "后端 PHP 统一登录接入后，只需将 get()/isLoggedIn() 改为读取服务端登录态；当前不校验真实密码。"
     },
     {
       "path": "assets/css/uc.css",
@@ -190,9 +208,10 @@
         "initViewNav: 侧边栏 [data-view=profile|messages] 切换主区视图（.uc-topbar/.uc-content ↔ #ucMessagesView）；消息页 URL /uc/?view=notifications（不含 tab），我的 URL /uc/?view=profile&tab={currentTab}；启动 normalizeViewUrl 规范化地址；popstate 同步视图与标签",
         "initMessages: 消息中心——默认未读，未读/已读切换、选择查看、行内删除、标记已读、全部已读、删除选中（MSG_DATA 为空数组，不预置示例通知；空态显示「暂无消息」等）",
         "initPlaceholders: [data-placeholder] 点击轻提示，不跳转",
+        "initLogout: #ucLogout 点击清除 site-auth（Auth.logout）并跳转 /login",
         "initUserMenu: #ucUserBar 展开/收起 #ucUserMenu（桌面默认展开，窄屏默认收起）",
         "initDrawer: <768px 抽屉开关、遮罩点击",
-        "initTheme: data-set-theme=system|light|dark，写 localStorage['site-theme'] 与 html[data-theme]",
+        "initTheme: data-set-theme=system|light|dark，写 localStorage['site-theme'] 与 html[data-theme]；prefers-color-scheme 变化时若当前为 system 则实时应用",
         "initEditMenu: #ucEditBtn 开关 #ucEditMenu；[data-open-modal=profile|password|email] 打开弹窗；点击外部关闭",
         "initKeys: Esc 关闭最上层弹窗→编辑菜单→抽屉；Ctrl/Cmd+Enter 提交当前弹窗表单",
         "initPwdToggles: [data-toggle-pwd] 切换密码输入框 type 与眼睛图标",
