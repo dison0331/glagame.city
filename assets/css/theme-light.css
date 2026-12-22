@@ -119,6 +119,7 @@ html[data-theme="light"] {
   --field-color: #2a2436;
   --field-placeholder: #a49fac;
   --danger: #e14b4b;
+  --success: #16a34a; /* 已验证等成功状态色 */
 }
 
 /* 占位封面在亮色下反相为浅调，避免深蓝块突兀 */

@@ -14,7 +14,7 @@
 ├── hot/index.html          # 热门游戏页（/hot）
 ├── login/index.html        # 登录页（/login）
 ├── register/index.html     # 注册页（/register）
-├── uc/index.html           # 用户后台（/uc，占位）
+├── uc/index.html           # 用户后台（/uc）
 ├── console/index.html      # 管理后台（/console，占位）
 ├── VERSION                 # 版本号（三段式 MAJOR.MINOR.PATCH）
 ├── README.md               # 本文件
@@ -24,13 +24,15 @@
 │   ├── css/
 │   │   ├── style.css       # 结构样式（布局/尺寸/动效/排版，< 768px 断点）
 │   │   ├── theme-dark.css  # 暗色主题变量（兼 :root 兜底）
-│   │   └── theme-light.css # 亮色主题变量（暖米黄底 + 蓝紫主色）
+│   │   ├── theme-light.css # 亮色主题变量（暖米黄底 + 蓝紫主色）
+│   │   └── uc.css          # 用户后台 /uc 页面级样式（左侧栏 + 顶栏 + 标签页 + 弹窗）
 │   ├── js/
 │   │   ├── config.js       # 站点配置（标题/副标题/背景/数据地址）
 │   │   ├── menu.js         # 自适应菜单 + 滚动收起/滑出
 │   │   ├── hotgames.js     # 热门游戏渲染 + 卡片放大
 │   │   ├── theme.js        # 主题切换（亮/暗/系统）
-│   │   └── main.js         # 入口：注入站点信息、背景轮换、初始化模块
+│   │   ├── main.js         # 入口：注入站点信息、背景轮换、初始化模块
+│   │   └── uc.js           # 用户后台 /uc 交互（标签页/抽屉/主题/编辑弹窗/表单校验）
 │   └── img/
 │       └── placeholder.svg # 封面占位图
 ├── data/

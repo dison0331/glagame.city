@@ -61,7 +61,7 @@
     "hot/index.html": "热门游戏页（/hot）",
     "login/index.html": "登录页（/login）",
     "register/index.html": "注册页（/register）",
-    "uc/index.html": "用户后台（/uc，占位）",
+    "uc/index.html": "用户后台（/uc，Halo 风格个人中心）",
     "console/index.html": "管理后台（/console，占位）",
     "VERSION": "版本号纯文本",
     "README.md": "使用与开发说明",
@@ -70,11 +70,13 @@
     "assets/css/style.css": "结构样式（布局/尺寸/动效/排版，颜色用 var）",
     "assets/css/theme-dark.css": "暗色主题变量（兼 :root 兜底）",
     "assets/css/theme-light.css": "亮色主题变量（暖米黄底 + 蓝紫主色）",
+    "assets/css/uc.css": "用户后台 /uc 页面级样式（左侧栏 + 顶栏 + 标签页 + 弹窗，断点 768px）",
     "assets/js/config.js": "站点配置（唯一配置入口）",
     "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
     "assets/js/hotgames.js": "热门游戏模块 window.HotGames",
     "assets/js/theme.js": "主题切换模块（light/dark/system，写 html[data-theme]）",
     "assets/js/main.js": "入口编排（IIFE，DOMContentLoaded 启动）",
+    "assets/js/uc.js": "用户后台 /uc 交互（标签页/抽屉/主题/编辑弹窗/表单校验/轻提示）",
     "assets/img/placeholder.svg": "封面占位图",
     "data/hot.json": "热门游戏数据数组",
     "data/all.json": "全部游戏数据数组",
@@ -155,6 +157,46 @@
         "applySiteMeta: 写入 #mainTitle/#mainSubtitle/document.title/#siteVersion",
         "applyHeroBackground: heroBackgrounds 为空用 FALLBACK_BG 渐变；有图则叠加暗色蒙版 url()",
         "boot: 依次 NavMenu.init()、HotGames.init()"
+      ]
+    },
+    {
+      "path": "uc/index.html",
+      "role": "用户后台 /uc 页面（Halo 风格个人中心，按参考截图复刻布局）",
+      "key_nodes": {
+        "sidebar": "#ucSidebar > .uc-brand + .uc-nav（我的 data-view=profile / 消息 data-view=messages / 内容 → 文章、收藏和点赞）+ .uc-side-foot（#ucUserMenu 用户菜单 + #ucUserBar 用户条）",
+        "user_menu": "#ucUserMenu（.uc-user-card + 管理中心 /console + 外观 data-set-theme=system|light|dark + 主题设置 + 退出登录 /login）",
+        "topbar": "#ucTop（.uc-avatar-lg + [data-user-name] + #ucHandle + #ucEditWrap > #ucEditBtn + #ucEditMenu）",
+        "tabs": "role=tablist 4 项：detail / notify / identity / devices",
+        "panels": "data-panel=detail（信息表 .uc-info 6 行）/ notify、identity、devices 为空态占位",
+        "messages": "#ucMessagesView（.uc-msg-tab 未读/已读 + 计数 #ucUnreadCount/#ucReadCount；工具栏 #ucMsgReadBtn/#ucMsgReadAllBtn/#ucMsgDeleteBtn；列表 #ucMsgList；详情 #ucMsgDetail）",
+        "edit_dropdown": "#ucEditBtn → #ucEditMenu（修改资料 data-open-modal=profile / 修改密码 data-open-modal=password）",
+        "modals": "#ucProfileModal（#ucProfileForm：ucUser 禁用 / ucName / ucMail 只读 + #ucChangeEmailBtn / ucDesc）/ #ucPasswordModal（#ucPwdForm：ucOldPwd / ucNewPwd / ucNewPwd2，带 data-toggle-pwd 显隐）/ #ucEmailModal（#ucEmailForm：ucNewMail / ucCode + #ucSendCodeBtn / ucVerifyPwd）",
+        "footer": ".uc-footer（Powered by 雾港·纸月）"
+      },
+      "responsive": "< 768px 侧边栏转抽屉（#ucMenuBtn + #ucScrim），显示 .uc-mobile-bar",
+      "notes": "数据为静态示例（风铃 / dison0331）；编辑保存仅前端回写显示，后端未接入。"
+    },
+    {
+      "path": "assets/css/uc.css",
+      "role": "用户后台 /uc 页面级样式",
+      "sections": ["uc-layout 208px 侧边栏 + 主区", "uc-sidebar / uc-nav / uc-user-menu / uc-user-bar", "uc-topbar / uc-tabs / uc-panel / uc-card", "uc-info 信息表", "uc-form / uc-btn", "uc-modal 编辑弹窗", "uc-toast", "@media max-width:767px 抽屉"],
+      "notes": "颜色全部走主题变量；本轮 theme-light.css / theme-dark.css 新增 --success。"
+    },
+    {
+      "path": "assets/js/uc.js",
+      "role": "用户后台 /uc 交互脚本",
+      "behavior": [
+        "initTabs: 4 个标签页切换（.uc-tab[data-tab] ↔ .uc-panel[data-panel]）；URL 规范 /uc/?view=profile&tab={tab}，支持刷新保持与 popstate 回退",
+        "initViewNav: 侧边栏 [data-view=profile|messages] 切换主区视图（.uc-topbar/.uc-content ↔ #ucMessagesView）；消息页 URL /uc/?view=notifications（不含 tab），我的 URL /uc/?view=profile&tab={currentTab}；启动 normalizeViewUrl 规范化地址；popstate 同步视图与标签",
+        "initMessages: 消息中心——默认未读，未读/已读切换、选择查看、行内删除、标记已读、全部已读、删除选中（MSG_DATA 为空数组，不预置示例通知；空态显示「暂无消息」等）",
+        "initPlaceholders: [data-placeholder] 点击轻提示，不跳转",
+        "initUserMenu: #ucUserBar 展开/收起 #ucUserMenu（桌面默认展开，窄屏默认收起）",
+        "initDrawer: <768px 抽屉开关、遮罩点击",
+        "initTheme: data-set-theme=system|light|dark，写 localStorage['site-theme'] 与 html[data-theme]",
+        "initEditMenu: #ucEditBtn 开关 #ucEditMenu；[data-open-modal=profile|password|email] 打开弹窗；点击外部关闭",
+        "initKeys: Esc 关闭最上层弹窗→编辑菜单→抽屉；Ctrl/Cmd+Enter 提交当前弹窗表单",
+        "initPwdToggles: [data-toggle-pwd] 切换密码输入框 type 与眼睛图标",
+        "initForms: [data-close-modal] 关闭所在弹窗；资料校验（显示名称必填 ≤50、邮箱 ≤100、描述 ≤2048，成功后关闭弹窗 + Toast + 回写显示）；修改密码校验（旧密码必填；新密码 5–257 位且匹配 /^[A-Za-z0-9!@#$%^&*.?]+$/；确认一致；成功后关闭弹窗 + Toast）；修改邮箱校验（发送验证码前 toast 提示空/格式错误；60s 倒计时；验证成功回写详情并刷新资料弹窗邮箱）；每次打开弹窗重置/回填表单（对齐 Halo 重新挂载）"
       ]
     },
     {
