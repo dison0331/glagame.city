@@ -47,6 +47,12 @@ storage/logs/*
 !storage/logs/.gitkeep
 runtime/
 
+# ---------- 主站后端私有数据（注册/登录） ----------
+api/config.local.php
+api/storage/*
+!api/storage/.htaccess
+!api/storage/.gitkeep
+
 # ---------- Python ----------
 __pycache__/
 *.py[cod]

@@ -188,16 +188,16 @@ jjwd/                         交接文档（就是本目录）
 - **右侧主区**：
   - 顶栏：头像、显示名称、`@用户名`、右侧「编辑」按钮；下方为内容区；
   - 标签页（4 个）：详情、通知配置、身份认证、登录设备；
-  - **详情**：信息表 6 行 —— 显示名称 / 用户名 / 电子邮箱（带绿色已验证图标）/ 角色（超级管理员徽章）/ 描述 / 注册时间；
+  - **详情**：信息表 7 行 —— 显示名称 / 用户名 / UUID / 电子邮箱（已验证时显示绿色图标）/ 角色 / 描述 / 注册时间（均为真实用户数据）；
   - 其余标签（通知配置 / 身份认证 / 登录设备）为占位空态卡片；
   - 页脚：`Powered by 雾港·纸月`。
 
-### 登录守卫（2026-12-23）
+### 登录守卫（2026-12-24 已接入 PHP 会话，详见第十三节）
 
-- `/uc` 为受保护页面：`uc/index.html` 在 `<head>` 同步加载 `assets/js/auth.js` 并调用 `Auth.requireLogin()`；未登录时立即 `location.replace` 到 `/login?redirect=<当前路径+查询串>`，不会进入 `/uc`。
-- 登录页 `/login`：通过非空校验后调用 `Auth.login({ username, email })` 写入 `localStorage['site-auth']`（`{ loggedIn: true, username, email, loginAt }`），再跳回 `redirect` 指向的站内地址（`Auth.safeRedirect()` 仅允许以 `/` 开头且非 `//` 的站内路径，默认 `/uc/`）。
-- 退出登录：侧边栏「退出登录」（`#ucLogout`）先调用 `Auth.logout()` 清除 `site-auth`，再跳转 `/login`。
-- 说明：后端（PHP 7.4 统一登录）尚未接入，目前为纯前端演示标记，不校验真实密码；后续接入时只需把 `auth.js` 的 `get()/isLoggedIn()` 改为读取服务端登录态（或由模板注入），守卫、登录跳转与退出逻辑无需改动。
+- `/uc` 为受保护页面：`uc/index.html` 在 `<head>` 同步加载 `assets/js/auth.js` 并调用 `Auth.requireLogin()`；守卫为异步：先给 `<html>` 加 `.auth-pending` 隐藏页面，再请求 `/api/auth/me.php` 校验服务端会话，未登录跳 `/login?redirect=<当前路径+查询串>`。
+- 登录页 `/login`：调用 `Auth.login(account, password)`（POST `/api/auth/login.php`，账号支持邮箱 / 用户名 / UUID），成功后跳回 `redirect` 站内地址（`Auth.safeRedirect()` 仅允许 `/` 开头且非 `//` 的站内路径，默认按角色 `/console/` 或 `/uc/`）。
+- 退出登录：`Auth.logout()` 调用 `/api/auth/logout.php` 销毁服务端会话并清除本地缓存，再跳转 `/login`。
+- `localStorage['site-auth']` 现仅作首屏渲染缓存，**不作为鉴权依据**（真实登录态以 PHP 会话为准）。
 
 ### 消息中心（点击侧边栏「消息」进入，对齐 Halo 消息页）
 
@@ -211,9 +211,9 @@ jjwd/                         交接文档（就是本目录）
 - 说明：消息列表**不预置任何示例通知**（`uc.js` 中 `MSG_DATA` 为空数组），仅保留消息中心结构与交互；后续接入后端时按 `{ id, read, time, subject, sender, listTitle, excerpt, headline, lines, link }` 结构填充即可。
 - **顶栏「编辑」下拉**（对齐 Halo 交互）：
   - 点击「编辑」弹出下拉菜单，两项：**修改资料**、**修改密码**；
-  - **修改资料弹窗（编辑资料）**：左列分组「常规」，右列字段为 用户名（禁用）/ 显示名称 *（必填，≤50）/ 电子邮箱 *（只读，≤100，内嵌「修改」按钮）/ 描述（≤2048）；底部「提交 (Ctrl + ↵)」「取消」；提交后前端校验，成功后关闭弹窗并轻提示「保存成功（前端演示，后端尚未接入）」，同时把显示名称 / 描述回写到顶栏与详情表；
-  - **修改密码弹窗（密码修改）**：旧密码 * / 新密码 * / 确认密码 *，每个输入框右侧带小眼睛显隐切换；新密码规则对齐 Halo：5–257 位，仅允许字母、数字与 `!@#$%^&*.?`；底部「提交 (Ctrl + ↵)」「取消」；成功后关闭弹窗并轻提示（Halo 原版为页面重载）；
-  - **修改电子邮箱弹窗**：新电子邮箱 * / 验证码 *（内嵌「发送验证码」，60s 倒计时，邮箱为空或格式错误时轻提示）/ 验证密码 *（带显隐切换 + 提示「当前账号的登录密码」）；底部「验证」「关闭 (Esc)」；验证通过后回写资料弹窗与详情表的邮箱（对齐 Halo：资料弹窗保持打开并回填最新邮箱）；
+  - **修改资料弹窗（编辑资料）**：左列分组「常规」，右列字段为 用户名（禁用）/ 显示名称 *（必填，≤50，**允许重复**）/ 电子邮箱（只读，内嵌「修改」按钮）/ 描述（≤2048）；底部「提交 (Ctrl + ↵)」「取消」；提交后调用 `/api/auth/profile.php`，成功后回写顶栏与详情表并轻提示「保存成功」；
+  - **修改密码弹窗（密码修改）**：旧密码 * / 新密码 * / 确认密码 *，每个输入框右侧带小眼睛显隐切换；新密码规则对齐 Halo：5–257 位，仅允许字母、数字与 `!@#$%^&*.?`；底部「提交 (Ctrl + ↵)」「取消」；提交调用 `/api/auth/password.php` 校验旧密码并更新，成功后关闭弹窗并轻提示；
+  - **修改电子邮箱弹窗**：新电子邮箱 * / 验证码 *（内嵌「发送验证码」）/ 验证密码 *（带显隐切换 + 提示「当前账号的登录密码」）；底部「验证」「关闭 (Esc)」；**邮件验证码服务尚未接入，提交会提示暂未开放，不做假修改**；
   - 通用：ESC 关闭最上层弹窗，Ctrl + Enter 提交当前弹窗表单，点击遮罩 / 右上角 × 关闭；
   - 标签页与 Halo 一致把当前标签同步到 URL `?tab=`，支持刷新保持与前进/后退；
   - 说明：个人令牌、应用授权、通行密钥标签已按要求移除；通知配置 / 身份认证 / 登录设备在 Halo 中对应完整功能（通知矩阵开关、第三方绑定 + 两步验证、登录设备列表/下线其他设备），当前项目仍为空态占位，未接入后端。
@@ -223,7 +223,7 @@ jjwd/                         交接文档（就是本目录）
 - 主题切换与 `theme.js` 共用 localStorage key `site-theme`，外观三按钮与站点主题保持一致；选择「跟随系统」时会实时响应操作系统浅色/深色切换；
 - 断点遵循项目规范 **768px**：`< 768px` 侧边栏变抽屉（汉堡按钮 + 遮罩 + ESC 关闭），并显示移动端顶栏；
 - 所有颜色走主题变量，亮/暗自动适配；本轮为 `theme-light.css` / `theme-dark.css` 新增 `--success`（已验证 / 成功提示色）；
-- 页面数据目前为静态示例（显示名称 风铃 / 用户名 demouser / 邮箱 demouse@example.com），登录态与资料保存待接入 PHP 后端后替换；
+- 页面数据已接入真实后端用户（登录后由 `/api/auth/me.php` 填充）；资料保存、改密码均已真实落库；
 - 「文章 / 收藏和点赞 / 主题设置」为占位入口，点击仅弹出轻提示，不跳转。
 
 ---
@@ -265,4 +265,53 @@ jjwd/                         交接文档（就是本目录）
 
 - 窄屏 `< 768px` 侧边栏转抽屉（汉堡按钮 + 遮罩）；表格横向滚动；统计卡 2 列。
 - 主题切换与全站共用 `localStorage['site-theme']`，支持系统实时跟随。
-- 后端未接入：游戏增删改/热门顺序仅保存在浏览器草稿，导出 JSON 后需手动替换 `data/*.json`；用户、评论、站点设置写入待 PHP。
+- 游戏增删改/热门顺序仍仅保存在浏览器草稿（导出 JSON 后需手动替换 `data/*.json`）；用户注册登录、个人资料已接入真实 PHP 后端（见第十三节）；评论、站点设置写入、用户管理列表待后续接入。
+
+---
+
+## 十三、注册 / 登录后端与 OIDC 预留（2026-12-24）
+
+> 目录 `api/`，PHP 7.4 + PDO，无 Composer 依赖；完整说明见 `api/README.md`。
+
+### 数据结构（SQL）
+
+- `gc_users`：`id / uuid / username / email / password_hash / display_name / description / role / status / email_verified / last_login_at / created_at / updated_at`。
+- `gc_user_identities`：`user_id / provider / issuer / subject / email / created_at / updated_at`，唯一约束 `(provider, issuer, subject)`（OIDC 预留）。
+- 默认 SQLite：`api/storage/users.sqlite`（首次访问自动建表，已 gitignore + `.htaccess` 拒绝公网）；生产可在 `api/config.local.php` 切换 MySQL（建表脚本 `api/sql/schema.mysql.sql`）。
+- 账号规则：**邮箱 / 用户名 / UUID 均可登录**（不区分大小写）；username、email 唯一；**display_name（昵称）允许重复**；密码 `password_hash()` 存储。
+
+### 接口
+
+| 接口 | 方法 | 说明 |
+|------|------|------|
+| `/api/auth/register.php` | POST | 注册 `{ username, email, password, password2?, nickname? }`，成功后自动登录 |
+| `/api/auth/login.php` | POST | 登录 `{ account, password }`（account 可为邮箱/用户名/UUID） |
+| `/api/auth/logout.php` | POST | 销毁会话 |
+| `/api/auth/me.php` | GET | 当前用户（未登录 401；`?optional=1` 返回 200 + `user:null`） |
+| `/api/auth/profile.php` | POST | 修改显示名称 / 描述 |
+| `/api/auth/password.php` | POST | 修改密码（校验旧密码） |
+| `/api/auth/providers.php` | GET | 探测 OIDC 是否启用 |
+| `/api/oidc/login.php` | GET | 发起 Halo OIDC 授权（state/nonce/PKCE S256） |
+| `/api/oidc/callback.php` | GET | 回调：换令牌、JWKS 验签、UserInfo、关联/创建用户、建立会话 |
+
+返回统一 `{ ok: true, ... }` / `{ ok: false, code, message }`；会话 Cookie `gc_session`（HttpOnly + SameSite=Lax，HTTPS 下 Secure），登录 `session_regenerate_id`，写操作要求同源。
+
+### 前端改动
+
+- `assets/js/auth.js` 重写：`login(account,password) / register(payload) / logout() / updateProfile / changePassword / providers / ready / requireLogin / requireAdmin / safeRedirect`；异步守卫隐藏页面；公共页面 `#account` 自动显示头像 + 昵称或「登陆」。
+- `login`、`register` 页接入真实接口（登录支持 邮箱/用户名/UUID；注册新增昵称字段，注册成功自动登录进 `/uc/`）。
+- `/uc` 显示真实用户（含 UUID 行）；资料 / 密码真实保存；退出调用接口。
+- `/console` 管理员信息与退出接入真实会话；普通用户访问自动回 `/uc/`。
+
+### 管理员与本地运行
+
+- 本地需用 PHP 运行：`php -S 127.0.0.1:8000`（`python serve.py` 只预览静态页，不执行 PHP）。
+- 设置管理员：先注册账号，再执行 `php api/tools/set_role.php <邮箱|用户名|UUID> super_admin`。
+
+### OIDC 预留（halo-plugin-oidc-server）
+
+- 作为标准 OIDC 客户端：Discovery → 授权码 + PKCE → 令牌兑换 → ID Token（RS256/JWKS/iss/aud/exp/nonce）→ UserInfo（校验 sub 一致）→ 按 `issuer + sub` 关联/创建用户。
+- 默认 `oidc.enabled=false`；在 `api/config.local.php` 填 `issuer / client_id / client_secret` 并开启后，登录页自动出现「使用 Halo 账号登录」。
+- 回调地址：`{站点地址}/api/oidc/callback.php`；Halo 中登记需逐字一致；Scope：`openid profile email`。
+- 身份关联表 `gc_user_identities`；不按用户名/邮箱识别身份；`link_by_email` 默认关闭；`auto_create` 默认开启。
+- OIDC 专用账号 `password_hash` 为空，只能通过 Halo 登录；已验证邮箱且未被占用时才写入 `email`。

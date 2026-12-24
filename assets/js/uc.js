@@ -9,7 +9,7 @@
  *  - 密码显隐切换、验证码倒计时、Ctrl+Enter 提交、Esc 关闭、弹窗层级管理
  *  - 移动端侧边栏抽屉（< 768px：汉堡按钮 + 遮罩）
  *  - 主题切换（读写 site-theme；当前为独立实现，后续统一改为调用 window.Theme）
- *  - 退出登录（清除 site-auth）与表单前端校验（后端未接入，仅演示提示）
+ *  - 真实用户资料（Auth.ready）、资料修改 / 改密接口、异步退出登录
  */
 (function () {
   'use strict';
@@ -20,6 +20,52 @@
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+
+  /* ---------- 当前用户信息 ---------- */
+  function roleLabel(role) {
+    if (role === 'super_admin') return '超级管理员';
+    if (role === 'admin') return '管理员';
+    return '普通用户';
+  }
+
+  function initialOf(text) {
+    var s = String(text || '?').trim();
+    return s ? s.charAt(0).toUpperCase() : '?';
+  }
+
+  function applyUser(user) {
+    if (!user) return;
+    var displayName = user.displayName || user.username || '用户';
+    var username = user.username || '';
+    var email = user.email || '';
+    var desc = user.description || '';
+
+    $all('[data-user-name]').forEach(function (el) { el.textContent = displayName; });
+    $all('[data-user-username]').forEach(function (el) { el.textContent = username; });
+    $all('[data-user-handle]').forEach(function (el) { el.textContent = '@' + username; });
+    $all('[data-user-email]').forEach(function (el) { el.textContent = email || '未绑定'; });
+    $all('[data-user-uuid]').forEach(function (el) { el.textContent = user.uuid || '—'; });
+    $all('[data-user-role]').forEach(function (el) { el.textContent = roleLabel(user.role); });
+    $all('[data-user-avatar]').forEach(function (el) { el.textContent = initialOf(displayName); });
+    $all('[data-user-created]').forEach(function (el) { el.textContent = user.createdAt || '—'; });
+    $all('[data-email-verified]').forEach(function (el) { el.hidden = !user.emailVerified; });
+
+    var handle = $('#ucHandle');
+    if (handle) handle.textContent = '@' + username;
+
+    var descEl = $('#ucInfoDesc');
+    if (descEl) {
+      descEl.textContent = desc || '无';
+      descEl.classList.toggle('uc-muted', !desc);
+    }
+  }
+
+  function initUser() {
+    if (!window.Auth || !window.Auth.ready) return;
+    window.Auth.ready().then(function (user) {
+      if (user) applyUser(user);
+    });
+  }
 
   /* ---------- 轻提示 ---------- */
   var toastTimer;
@@ -326,8 +372,13 @@
     if (!btn) return;
     btn.addEventListener('click', function (e) {
       e.preventDefault();
-      if (window.Auth) window.Auth.logout();
-      window.location.href = '/login';
+      if (window.Auth && window.Auth.logout) {
+        window.Auth.logout().then(function () {
+          window.location.href = '/login';
+        });
+      } else {
+        window.location.href = '/login';
+      }
     });
   }
 
@@ -470,9 +521,11 @@
       descVal = (descEl.classList.contains('uc-muted') && descEl.textContent.trim() === '无') ? '' : descEl.textContent;
     }
     var m = $('#ucName'), u = $('#ucUser'), e = $('#ucMail'), d = $('#ucDesc'), msg = $('#ucProfileMsg');
+    var mailVal = mailEl ? mailEl.textContent.trim() : '';
+    if (mailVal === '未绑定') mailVal = '';
     if (m) m.value = nameEl ? nameEl.textContent.trim() : '';
     if (u) u.value = userEl ? userEl.textContent.trim() : '';
-    if (e) e.value = mailEl ? mailEl.textContent.trim() : '';
+    if (e) e.value = mailVal;
     if (d) d.value = descVal;
     if (msg) msg.hidden = true;
   }
@@ -591,13 +644,6 @@
     el.classList.toggle('uc-saved', !!ok);
   }
 
-  function updateProfileDisplay(name, username, email) {
-    $all('[data-user-name]').forEach(function (el) { el.textContent = name; });
-    $all('[data-user-username]').forEach(function (el) { el.textContent = username; });
-    $all('[data-user-email]').forEach(function (el) { el.textContent = email; });
-    var handle = $('#ucHandle');
-    if (handle) handle.textContent = '@' + username;
-  }
 
   function startCodeCountdown() {
     var btn = $('#ucSendCodeBtn');
@@ -639,20 +685,24 @@
         var descVal = desc ? desc.value : '';
         if (!nameVal) { showMsg(pm, '请填写显示名称'); return; }
         if (nameVal.length > 50) { showMsg(pm, '显示名称不能超过 50 个字符'); return; }
-        if (!mailVal) { showMsg(pm, '请填写电子邮箱'); return; }
-        if (mailVal.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailVal)) {
+        if (mailVal && (mailVal.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailVal))) {
           showMsg(pm, '邮箱格式不正确'); return;
         }
         if (descVal.length > 2048) { showMsg(pm, '描述不能超过 2048 个字符'); return; }
-        updateProfileDisplay(nameVal, userVal, mailVal);
-        var descEl = $('#ucInfoDesc');
-        if (descEl) {
-          descEl.textContent = descVal || '无';
-          descEl.classList.toggle('uc-muted', !descVal);
+        if (!window.Auth || !window.Auth.updateProfile) {
+          showMsg(pm, '认证模块不可用，请刷新页面后重试'); return;
         }
-        // 对齐 Halo：保存成功关闭弹窗并 Toast 提示
-        closeModal($('#ucProfileModal'));
-        toast('保存成功（前端演示，后端尚未接入）');
+        var pSubmit = pf.querySelector('button[type="submit"]');
+        if (pSubmit) pSubmit.disabled = true;
+        window.Auth.updateProfile({ displayName: nameVal, description: descVal }).then(function (user) {
+          if (pSubmit) pSubmit.disabled = false;
+          applyUser(user);
+          closeModal($('#ucProfileModal'));
+          toast('保存成功');
+        }).catch(function (err) {
+          if (pSubmit) pSubmit.disabled = false;
+          showMsg(pm, err && err.message ? err.message : '保存失败，请稍后重试');
+        });
       });
     }
 
@@ -690,8 +740,7 @@
           if (newMail) newMail.focus();
           return;
         }
-        startCodeCountdown();
-        toast('验证码已发送（前端演示）');
+        toast('邮件验证码服务尚未接入，暂不可用');
       });
     }
 
@@ -710,14 +759,8 @@
         if (!codeVal) { showMsg(em, '请输入验证码'); return; }
         if (!/^\d+$/.test(codeVal)) { showMsg(em, '验证码需为数字'); return; }
         if (!vpwd || !vpwd.value.trim()) { showMsg(em, '请输入当前账号的登录密码'); return; }
-        $all('[data-user-email]').forEach(function (el) { el.textContent = mailVal; });
-        var mailInput = $('#ucMail');
-        if (mailInput) mailInput.value = mailVal;
-        // 对齐 Halo：邮箱验证关闭后刷新资料弹窗表单（回填最新邮箱）
-        var profileModal = $('#ucProfileModal');
-        if (profileModal && !profileModal.hidden) syncProfileModal();
-        closeModal($('#ucEmailModal'));
-        toast('邮箱验证成功（前端演示，后端尚未接入）');
+        // 修改邮箱需要邮件验证码服务，后端尚未接入，禁止前端假修改
+        showMsg(em, '修改电子邮箱需接入邮件验证码服务，暂未开放');
       });
     }
 
@@ -738,15 +781,30 @@
         }
         if (!c.value) { showMsg(qm, '请再次输入新密码'); return; }
         if (pwd !== c.value) { showMsg(qm, '两次输入的新密码不一致'); return; }
-        // 对齐 Halo：成功后关闭弹窗并提示（Halo 原版为 reload，这里静态站用 Toast 代替）
-        closeModal($('#ucPasswordModal'));
-        toast('密码修改成功（前端演示，后端尚未接入）');
+        if (!window.Auth || !window.Auth.changePassword) {
+          showMsg(qm, '认证模块不可用，请刷新页面后重试'); return;
+        }
+        var qSubmit = qf.querySelector('button[type="submit"]');
+        if (qSubmit) qSubmit.disabled = true;
+        window.Auth.changePassword({
+          oldPassword: a.value,
+          newPassword: pwd,
+          newPassword2: c.value
+        }).then(function () {
+          if (qSubmit) qSubmit.disabled = false;
+          closeModal($('#ucPasswordModal'));
+          toast('密码修改成功');
+        }).catch(function (err) {
+          if (qSubmit) qSubmit.disabled = false;
+          showMsg(qm, err && err.message ? err.message : '密码修改失败，请稍后重试');
+        });
       });
     }
   }
 
   function boot() {
     initDrawer();
+    initUser();
     initTabs();
     initViewNav();
     initMessages();

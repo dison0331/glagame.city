@@ -334,10 +334,90 @@
   ],
 
   "handoff": {
-    "read_order": ["README.md", "jjwd/rh.md", "jjwd/jq.md（本文件）", "docs/main-index.md"],
+    "read_order": ["README.md", "jjwd/rh.md", "jjwd/jq.md（本文件）", "api/README.md", "docs/main-index.md"],
     "human_version": "jjwd/rh.md",
     "machine_version": "jjwd/jq.md",
-    "verification": "python serve.py 后访问 http://127.0.0.1:8000/ 检查控制台无报错、热门游戏渲染、断点切换与滚动动效"
+    "verification": "PHP 后端：php -S 127.0.0.1:8000 后访问 http://127.0.0.1:8000/ 检查注册→自动登录→/uc 显示真实资料→退出→邮箱/用户名/UUID 登录；静态预览仍可用 python serve.py（不执行 PHP）"
+  },
+
+  "auth_backend": {
+    "path": "api/",
+    "runtime": "PHP 7.4+ / PDO / session（无 Composer 依赖）",
+    "extensions": ["pdo_sqlite | pdo_mysql", "curl", "openssl", "json", "mbstring", "session"],
+    "config": {
+      "file": "api/config.php",
+      "local_override": "api/config.local.php（gitignore）",
+      "default_db": "sqlite: api/storage/users.sqlite（自动建表；storage 已 gitignore + .htaccess deny）",
+      "mysql_schema": "api/sql/schema.mysql.sql",
+      "sqlite_schema": "api/sql/schema.sqlite.sql",
+      "password_rule": "5–257 位，仅允许字母、数字与 !@#$%^&*.?",
+      "session": {"name": "gc_session", "lifetime": "7 天", "cookie": "HttpOnly + SameSite=Lax（HTTPS 自动 Secure）"}
+    },
+    "tables": {
+      "gc_users": ["id", "uuid(unique)", "username(unique, 小写)", "email(unique, 小写, 可空)", "password_hash(可空)", "display_name(可重复)", "description", "role(user|super_admin)", "status(active|disabled)", "email_verified", "last_login_at", "created_at", "updated_at"],
+      "gc_user_identities": ["id", "user_id", "provider", "issuer", "subject", "email", "created_at", "updated_at", "UNIQUE(provider, issuer, subject)"]
+    },
+    "account_rules": {
+      "login_accounts": ["email", "username", "uuid"],
+      "case_insensitive": true,
+      "unique": ["uuid", "username", "email"],
+      "nickname_repeatable": true,
+      "register_auto_login": true
+    },
+    "endpoints": {
+      "POST /api/auth/register.php": "{ username, email, password, password2?, nickname? } → 201 + user（自动登录）",
+      "POST /api/auth/login.php": "{ account, password } → user（account 可为邮箱/用户名/UUID）",
+      "POST /api/auth/logout.php": "销毁会话",
+      "GET /api/auth/me.php": "当前用户（未登录 401；?optional=1 返回 200 + user:null）",
+      "POST /api/auth/profile.php": "{ displayName, description }（需登录）",
+      "POST /api/auth/password.php": "{ oldPassword, newPassword, newPassword2 }（需登录）",
+      "GET /api/auth/providers.php": "{ oidc: { enabled, name, loginUrl } }",
+      "GET /api/oidc/login.php": "发起 Halo OIDC 授权（state/nonce/PKCE S256；?redirect= 站内路径）",
+      "GET /api/oidc/callback.php": "OIDC 回调：换令牌 → JWKS RS256 验签 → iss/aud/exp/nonce → UserInfo(sub 一致) → 关联/创建用户 → 建立会话"
+    },
+    "security": [
+      "password_hash() / password_verify()，password_needs_rehash 自动升级",
+      "登录后 session_regenerate_id(true)；退出销毁会话并清 Cookie",
+      "写接口校验 Origin / Sec-Fetch-Site（同源）+ SameSite=Lax",
+      "错误信息统一避免账号枚举（登录失败统一『账号或密码错误』）",
+      "前端 localStorage['site-auth'] 仅首屏缓存，不作鉴权依据",
+      "OIDC：state/nonce 一次性校验（600s）+ PKCE S256 + ID Token RS256/JWKS 验签 + UserInfo sub 一致性"
+    ],
+    "admin_bootstrap": "php api/tools/set_role.php <邮箱|用户名|UUID> super_admin（register 默认角色 user）",
+    "frontend": {
+      "assets/js/auth.js": "window.Auth：get / setUser / isLoggedIn / isAdmin / isAdminUser / ready / refresh / fetchMe / login(account,password) / register(payload) / logout / updateProfile / changePassword / providers / loginUrl / requireLogin / requireAdmin / safeRedirect；异步守卫给 html 加 .auth-pending 隐藏页面；自动填充公共页面 #account",
+      "login/index.html": "表单 POST /api/auth/login.php；OIDC 启用时显示「使用 Halo 账号登录」",
+      "register/index.html": "新增 昵称（可重复）字段；POST /api/auth/register.php；成功自动登录跳 /uc/",
+      "uc/index.html + uc.js": "真实用户资料（含 UUID 行、角色、注册时间）；资料/改密真实保存；修改邮箱提示暂未开放；退出调用接口",
+      "console.js": "管理员信息/退出接入真实会话；普通用户访问 /console 自动回 /uc/",
+      "公共页面": "index / about / bbc / hot / login / register 均引入 auth.js 同步导航账户区"
+    },
+    "local_run": "php -S 127.0.0.1:8000（python serve.py 不执行 PHP，仅静态预览）",
+    "known_gaps": [
+      "修改电子邮箱需邮件验证码服务，暂未接入（前端明确提示，不做假修改）",
+      "评论、站点设置写入、/console 用户管理列表仍为演示/占位",
+      "游戏增删改仍为 localStorage 草稿 console-draft"
+    ]
+  },
+
+  "oidc_reserved": {
+    "provider_repo": "https://github.com/iLay1678/halo-plugin-oidc-server",
+    "role": "本站作为标准 OIDC 客户端（第三方应用），使用 Halo 账户登录",
+    "config_key": "api/config.php → oidc（可用 api/config.local.php 覆盖）",
+    "fields": {
+      "enabled": "默认 false",
+      "issuer": "Halo 外部地址 + /oidc，例 https://halo.example.com/oidc",
+      "client_id": "Halo OIDC 应用 Client ID",
+      "client_secret": "confidential 客户端密钥（仅服务端保存）",
+      "redirect_uri": "留空自动为 {base_url}/api/oidc/callback.php；需与 Halo 登记逐字一致",
+      "scopes": ["openid", "profile", "email"],
+      "auto_create": "默认 true：首次登录自动创建本站用户",
+      "link_by_email": "默认 false：不按邮箱绑定已有本地账号"
+    },
+    "identity_link": "gc_user_identities(provider='oidc', issuer, sub) 唯一；不按用户名/邮箱识别身份",
+    "oidc_user": "password_hash 为空（只能 OIDC 登录）；display_name 取 Halo 名称/用户名；email 仅在 email_verified=true 且未占用时写入",
+    "files": ["api/lib/oidc.php", "api/oidc/login.php", "api/oidc/callback.php", "api/auth/providers.php", "api/sql/schema.*.sql（含 gc_user_identities）"],
+    "docs": "api/README.md 第 6 节（启用步骤 / 排错）"
   }
 }
 ```

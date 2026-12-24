@@ -1,0 +1,6 @@
+# 拒绝直接访问 api/storage（包含 SQLite 数据文件与 OIDC 缓存）
+Require all denied
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>

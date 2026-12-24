@@ -235,6 +235,46 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
   box-shadow: var(--login-shadow);
 }
 
+.account-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: var(--icon-bg);
+  border: 1px solid var(--icon-border);
+  color: var(--text);
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.account-user:hover,
+.account-user:focus-visible {
+  background: var(--icon-hover-bg);
+  color: var(--icon-hover-color);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.account-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--btn-primary-color);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+
+.account-user .nav-username {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .avatar {
   width: 34px;
   height: 34px;
@@ -244,6 +284,9 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
 }
 
 .nav-username { color: var(--text); font-size: 0.9rem; }
+
+/* 登录态校验期间隐藏页面，避免未登录内容闪现 */
+html.auth-pending body { visibility: hidden; }
 
 /* 移动端伸缩按钮（默认隐藏，窄屏显示） */
 .nav-toggle {
@@ -420,6 +463,41 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: none; }
 }
 
 .auth-links a:hover { opacity: 0.8; }
+
+/* 登录页第三方登录入口（OIDC 预留） */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 4px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.auth-oidc-btn {
+  width: 100%;
+  margin-top: 10px;
+  background: var(--icon-bg);
+  color: var(--text);
+  border: 1px solid var(--icon-border);
+  box-shadow: none;
+}
+
+.auth-oidc-btn:hover {
+  background: var(--icon-hover-bg);
+  color: var(--icon-hover-color);
+}
+
+.auth-divider[hidden],
+.auth-oidc-btn[hidden] { display: none; }
 
 /* ============================== 热门游戏板块 ============================== */
 .hotgames {

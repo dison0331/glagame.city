@@ -121,17 +121,34 @@
     var btn = $('#consoleLogout');
     if (!btn) return;
     btn.addEventListener('click', function () {
-      if (window.Auth) window.Auth.logout();
-      window.location.href = '/login';
+      if (window.Auth && window.Auth.logout) {
+        window.Auth.logout().then(function () {
+          window.location.href = '/login';
+        });
+      } else {
+        window.location.href = '/login';
+      }
     });
   }
 
   /* ---------- 管理员信息 ---------- */
-  function initAdminInfo() {
-    var info = (window.Auth && window.Auth.get) ? window.Auth.get() : null;
+  function applyAdminInfo(info) {
     if (!info) return;
-    setText('#adminName', info.displayName || info.username || '管理员');
+    var name = info.displayName || info.username || '管理员';
+    setText('#adminName', name);
     setText('#adminHandle', '@' + (info.username || 'admin'));
+    var avatar = $('.console-admin .console-avatar');
+    if (avatar) avatar.textContent = String(name).trim().charAt(0).toUpperCase() || '管';
+  }
+
+  function initAdminInfo() {
+    var cached = (window.Auth && window.Auth.get) ? window.Auth.get() : null;
+    if (cached) applyAdminInfo(cached);
+    if (window.Auth && window.Auth.ready) {
+      window.Auth.ready().then(function (user) {
+        if (user) applyAdminInfo(user);
+      });
+    }
   }
 
   /* ============================================================

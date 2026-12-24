@@ -412,6 +412,13 @@
 .uc-muted { color: var(--text-muted); }
 .uc-cell-inline { display: inline-flex; align-items: center; gap: 6px; }
 .uc-verified { flex: none; color: var(--success); }
+.uc-verified[hidden] { display: none; }
+.uc-uuid {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.82rem;
+  word-break: break-all;
+  color: var(--text-muted);
+}
 
 /* 成功提示覆盖 field-error 的红色 */
 .field-error.uc-saved { color: var(--success); }

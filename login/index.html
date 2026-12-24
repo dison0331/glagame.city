@@ -68,12 +68,12 @@
         <h1 class="auth-title">登录</h1>
         <p class="auth-subtitle">回到雾港，继续读你的故事。</p>
 
-        <!-- 统一登录：后端接入后由 PHP 处理 POST /login；当前前端仅做非空校验 -->
-        <form class="auth-form" id="loginForm" method="post" action="/login" novalidate>
+        <!-- 登录：POST /api/auth/login.php（支持 邮箱 / 用户名 / UUID） -->
+        <form class="auth-form" id="loginForm" method="post" action="/api/auth/login.php" novalidate>
           <div class="field">
-            <label class="field-label" for="username">邮箱 / 用户名</label>
-            <input class="field-input" id="username" name="username" type="text"
-              autocomplete="username" placeholder="请输入邮箱或用户名" required />
+            <label class="field-label" for="username">邮箱 / 用户名 / UUID</label>
+            <input class="field-input" id="username" name="account" type="text"
+              autocomplete="username" placeholder="请输入邮箱、用户名或 UUID" required />
           </div>
 
           <div class="field">
@@ -86,6 +86,10 @@
 
           <button class="btn btn-primary btn-block" type="submit">登录</button>
         </form>
+
+        <!-- 第三方登录（OIDC 预留：接入 halo-plugin-oidc-server 后显示） -->
+        <div class="auth-divider" id="authOidcDivider" hidden><span>或</span></div>
+        <button class="btn auth-oidc-btn" id="oidcLoginBtn" type="button" hidden>使用 Halo 账号登录</button>
 
         <div class="auth-links">
           <span>还没有账号？</span>
@@ -105,39 +109,64 @@
       var error = document.getElementById('loginError');
       var username = document.getElementById('username');
       var password = document.getElementById('password');
+      var submitBtn = form ? form.querySelector('button[type="submit"]') : null;
 
       function show(msg) {
         error.textContent = msg;
         error.hidden = false;
       }
 
+      function setLoading(on) {
+        if (!submitBtn) return;
+        submitBtn.disabled = !!on;
+        submitBtn.textContent = on ? '登录中…' : '登录';
+      }
+
       if (form) {
         form.addEventListener('submit', function (e) {
           e.preventDefault();
+          error.hidden = true;
 
           var u = (username.value || '').trim();
           var p = password.value;
 
-          if (!u) { show('请输入邮箱或用户名'); username.focus(); return; }
+          if (!u) { show('请输入邮箱、用户名或 UUID'); username.focus(); return; }
           if (!p) { show('请输入密码'); password.focus(); return; }
+          if (!window.Auth) { show('认证模块加载失败，请刷新页面重试'); return; }
 
-          // 统一登录后端（PHP 7.4）尚未接入：演示阶段先写入本地登录标记，
-          // 再跳回 redirect 指向的受保护页面。
-          // 演示规则：用户名 admin / administrator 记为超级管理员（可进 /console），其余为普通用户。
-          if (window.Auth) {
-            var uname = u.toLowerCase();
-            var isAdmin = uname === 'admin' || uname === 'administrator';
-            var role = isAdmin ? 'super_admin' : 'user';
-            window.Auth.login({
-              username: u,
-              email: u.indexOf('@') > -1 ? u : '',
-              role: role,
-              displayName: isAdmin ? '风铃' : u
-            });
+          setLoading(true);
+          window.Auth.login(u, p).then(function (user) {
+            var isAdmin = user.role === 'super_admin' || user.role === 'admin';
             window.location.href = window.Auth.safeRedirect(isAdmin ? '/console/' : '/uc/');
-            return;
+          }).catch(function (err) {
+            setLoading(false);
+            show(err && err.message ? err.message : '登录失败，请稍后重试');
+          });
+        });
+      }
+
+      // OIDC 预留入口：仅在后端启用并配置 Halo OIDC 应用后显示
+      var oidcBtn = document.getElementById('oidcLoginBtn');
+      var oidcDivider = document.getElementById('authOidcDivider');
+      if (window.Auth && window.Auth.providers) {
+        window.Auth.providers().then(function (data) {
+          var oidc = data && data.oidc;
+          if (!oidc || !oidc.enabled) return;
+          if (oidcBtn) {
+            oidcBtn.hidden = false;
+            oidcBtn.setAttribute('data-login-url', oidc.loginUrl || '/api/oidc/login.php');
           }
-          show('登录接口尚未接入后端，敬请期待');
+          if (oidcDivider) oidcDivider.hidden = false;
+        }).catch(function () { /* 探测失败时保持隐藏，不影响账号密码登录 */ });
+      }
+      if (oidcBtn) {
+        oidcBtn.addEventListener('click', function () {
+          var url = oidcBtn.getAttribute('data-login-url') || '/api/oidc/login.php';
+          var back = window.Auth ? window.Auth.safeRedirect('') : '';
+          if (back) {
+            url += (url.indexOf('?') === -1 ? '?' : '&') + 'redirect=' + encodeURIComponent(back);
+          }
+          window.location.href = url;
         });
       }
     });

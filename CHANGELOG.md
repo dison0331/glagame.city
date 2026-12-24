@@ -32,3 +32,23 @@
 
 - 清理 `/uc` 无引用的 `.uc-caret` / `.uc-subnav` 死样式与过时注释。
 - 统一 `/uc` 路由规范（`?view=profile&tab=…` / `?view=notifications`），支持刷新与前进 / 后退保持视图。
+
+### 2026-12-24 增量（版本号维持 0.1.0）
+
+**新增（注册 / 登录后端，PHP 7.4）**
+
+- 新增 `api/` 后端：`config.php`、`lib/{bootstrap,db,auth,oidc}.php`、`sql/` 建表脚本、`tools/set_role.php`、`README.md`。
+- 用户表 `gc_users`：`uuid / username / email / password_hash / display_name / role / status / created_at …`；邮箱、用户名、UUID 均可作为登录账号（不区分大小写）；用户名与邮箱唯一，**昵称（display_name）允许重复**。
+- 接口：`/api/auth/register.php`、`login.php`、`logout.php`、`me.php`、`profile.php`、`password.php`、`providers.php`。
+- 安全：`password_hash()` 存储密码，登录后 `session_regenerate_id`，HttpOnly + SameSite=Lax 会话 Cookie，写操作同源校验（Origin / Sec-Fetch-Site），OIDC state/nonce/PKCE 校验。
+- 数据库默认 SQLite（`api/storage/users.sqlite`，自动建表，已 gitignore 并禁止公网访问）；生产可在 `api/config.local.php` 切换 MySQL。
+- 前端 `auth.js` 重写：登录态改为 PHP 会话（`localStorage['site-auth']` 仅作首屏缓存），新增 `login / register / logout / updateProfile / changePassword / providers / ready`；异步页面守卫（`html.auth-pending` 隐藏页面避免闪烁）；公共页面导航账户区自动显示头像 + 昵称或「登陆」。
+- 登录页接入真实登录（账号支持 邮箱 / 用户名 / UUID），注册页新增昵称字段并接入真实注册；注册成功自动登录进入 `/uc/`。
+- `/uc` 接入真实用户数据：显示名称 / 用户名 / UUID / 邮箱 / 角色 / 描述 / 注册时间；修改资料、修改密码调用后端接口；退出登录调用接口销毁会话；修改邮箱保留界面并明确提示需邮件验证码服务（未接入）。
+- `/console` 管理员信息与退出登录接入真实会话；普通用户访问 `/console` 自动回 `/uc/`；管理员需通过 `php api/tools/set_role.php <账号> super_admin` 提升。
+
+**新增（OIDC 预留：halo-plugin-oidc-server）**
+
+- 新增 `api/lib/oidc.php` + `/api/oidc/login.php` + `/api/oidc/callback.php`：标准授权码流程、PKCE S256、state/nonce、Discovery、JWKS（RS256）验签、UserInfo sub 一致性校验。
+- 新增 `gc_user_identities` 表：按 `provider + issuer + sub` 关联外部身份，不按用户名 / 邮箱识别身份。
+- `api/config.php` 增加 `oidc` 配置段（默认 `enabled=false`）；`/api/auth/providers.php` 供登录页按需显示「使用 Halo 账号登录」按钮；详细接入步骤见 `api/README.md`。

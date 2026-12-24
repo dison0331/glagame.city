@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/assets/css/style.css" />
   <link rel="stylesheet" href="/assets/css/theme-dark.css" />
   <link rel="stylesheet" href="/assets/css/theme-light.css" />
+  <script src="/assets/js/auth.js"></script>
   <script src="/assets/js/theme.js"></script>
 </head>
 <body>
@@ -67,30 +68,38 @@
         <h1 class="auth-title">注册</h1>
         <p class="auth-subtitle">创建账号，开启属于你的故事。</p>
 
-        <!-- 统一注册：后端接入后由 PHP 处理 POST /register；当前前端仅做非空与一致性校验 -->
-        <form class="auth-form" id="registerForm" method="post" action="/register" novalidate>
+        <!-- 注册：POST /api/auth/register.php（登录账号支持 邮箱 / 用户名 / UUID） -->
+        <form class="auth-form" id="registerForm" method="post" action="/api/auth/register.php" novalidate>
           <div class="field">
             <label class="field-label" for="username">用户名</label>
             <input class="field-input" id="username" name="username" type="text"
-              autocomplete="username" placeholder="请输入用户名" required />
+              autocomplete="username" placeholder="3–32 位，字母 / 数字 / 下划线 / 连字符"
+              maxlength="32" required />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="nickname">昵称（显示名称）</label>
+            <input class="field-input" id="nickname" name="nickname" type="text"
+              autocomplete="nickname" placeholder="选填，可与其他用户重复，默认同用户名" maxlength="50" />
           </div>
 
           <div class="field">
             <label class="field-label" for="email">邮箱</label>
             <input class="field-input" id="email" name="email" type="email"
-              autocomplete="email" placeholder="请输入邮箱" required />
+              autocomplete="email" placeholder="请输入邮箱" maxlength="100" required />
           </div>
 
           <div class="field">
             <label class="field-label" for="password">密码</label>
             <input class="field-input" id="password" name="password" type="password"
-              autocomplete="new-password" placeholder="请输入密码" required />
+              autocomplete="new-password" placeholder="5–257 位，支持字母、数字与 !@#$%^&*.?"
+              maxlength="257" required />
           </div>
 
           <div class="field">
             <label class="field-label" for="password2">确认密码</label>
             <input class="field-input" id="password2" name="password2" type="password"
-              autocomplete="new-password" placeholder="请再次输入密码" required />
+              autocomplete="new-password" placeholder="请再次输入密码" maxlength="257" required />
           </div>
 
           <p class="field-error" id="registerError" hidden></p>
@@ -115,13 +124,21 @@
       var form = document.getElementById('registerForm');
       var error = document.getElementById('registerError');
       var username = document.getElementById('username');
+      var nickname = document.getElementById('nickname');
       var email = document.getElementById('email');
       var password = document.getElementById('password');
       var password2 = document.getElementById('password2');
+      var submitBtn = form ? form.querySelector('button[type="submit"]') : null;
 
       function show(msg) {
         error.textContent = msg;
         error.hidden = false;
+      }
+
+      function setLoading(on) {
+        if (!submitBtn) return;
+        submitBtn.disabled = !!on;
+        submitBtn.textContent = on ? '注册中…' : '注册';
       }
 
       if (form) {
@@ -130,18 +147,48 @@
           error.hidden = true;
 
           var u = (username.value || '').trim();
+          var n = nickname ? (nickname.value || '').trim() : '';
           var m = (email.value || '').trim();
           var p = password.value;
           var p2 = password2.value;
 
           if (!u) { show('请输入用户名'); username.focus(); return; }
+          if (!/^[A-Za-z0-9_-]{3,32}$/.test(u)) {
+            show('用户名需为 3–32 位，仅支持字母、数字、下划线和连字符');
+            username.focus();
+            return;
+          }
+          if (n.length > 50) { show('昵称不能超过 50 个字符'); nickname.focus(); return; }
           if (!m) { show('请输入邮箱'); email.focus(); return; }
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) { show('请输入正确的邮箱地址'); email.focus(); return; }
+          if (m.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) {
+            show('请输入正确的邮箱地址');
+            email.focus();
+            return;
+          }
           if (!p) { show('请输入密码'); password.focus(); return; }
+          if (p.length < 5 || p.length > 257) { show('密码长度需为 5–257 位'); password.focus(); return; }
+          if (!/^[A-Za-z0-9!@#$%^&*.?]+$/.test(p)) {
+            show('密码仅支持字母、数字和 !@#$%^&*.? 字符');
+            password.focus();
+            return;
+          }
           if (p !== p2) { show('两次输入的密码不一致'); password2.focus(); return; }
+          if (!window.Auth) { show('认证模块加载失败，请刷新页面重试'); return; }
 
-          // 统一注册后端（PHP 7.4）尚未接入，接入后此处改为提交注册信息
-          show('注册接口尚未接入后端，敬请期待');
+          setLoading(true);
+          window.Auth.register({
+            username: u,
+            nickname: n,
+            email: m,
+            password: p,
+            password2: p2
+          }).then(function () {
+            // 注册成功已自动登录，进入个人中心
+            window.location.href = window.Auth.safeRedirect('/uc/');
+          }).catch(function (err) {
+            setLoading(false);
+            show(err && err.message ? err.message : '注册失败，请稍后重试');
+          });
         });
       }
     });

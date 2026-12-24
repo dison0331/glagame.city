@@ -20,7 +20,16 @@
 ├── README.md               # 本文件
 ├── CHANGELOG.md            # 更新日志
 ├── CONTRIBUTORS.md         # 贡献者名单与贡献指南
-├── serve.py                # 本地预览服务器（Python 3.12，带自动热重载）
+├── serve.py                # 本地静态预览服务器（Python 3.12，带自动热重载；不执行 PHP）
+├── api/                    # PHP 7.4 后端（注册 / 登录 / 用户资料 / OIDC 预留）
+│   ├── README.md           # 后端部署与 OIDC 接入说明
+│   ├── config.php          # 数据库 / 会话 / OIDC 配置（可用 config.local.php 覆盖）
+│   ├── auth/               # register / login / logout / me / profile / password / providers
+│   ├── oidc/               # login.php（发起授权）/ callback.php（回调）
+│   ├── lib/                # bootstrap / db / auth / oidc（PDO、会话、JWKS 验签）
+│   ├── sql/                # schema.mysql.sql / schema.sqlite.sql
+│   ├── tools/set_role.php  # 命令行设置管理员角色
+│   └── storage/            # SQLite 数据文件与 OIDC 缓存（已禁止公网访问，已 gitignore）
 ├── assets/
 │   ├── css/
 │   │   ├── style.css       # 结构样式（布局/尺寸/动效/排版，< 768px 断点）
@@ -32,7 +41,7 @@
 │   │   ├── config.js       # 站点配置（标题/副标题/背景/数据地址）
 │   │   ├── menu.js         # 自适应菜单 + 滚动收起/滑出
 │   │   ├── hotgames.js     # 热门游戏渲染 + 卡片放大
-│   │   ├── auth.js         # 登录态演示与页面守卫（Auth.requireLogin / login / logout）
+│   │   ├── auth.js         # 登录态（服务端会话 + 缓存）与页面守卫（Auth.requireLogin / login / register / logout）
 │   │   ├── theme.js        # 主题切换（亮/暗/系统）
 │   │   ├── main.js         # 入口：注入站点信息、背景轮换、初始化模块
 │   │   ├── uc.js           # 用户后台 /uc 交互（标签页/抽屉/主题/编辑弹窗/表单校验）
@@ -53,10 +62,13 @@
 > 由于页面通过 `fetch` 读取 JSON，**请用 HTTP 服务访问，不要直接双击打开 `index.html`**（`file://` 下 fetch 会被浏览器拦截）。
 
 ```bash
-# 方式一：项目自带脚本（推荐，带自动热重载）
-python serve.py            # 默认 http://127.0.0.1:8000
+# 方式一：PHP 内置服务器（推荐，注册/登录等后端接口需要 PHP 7.4+）
+php -S 127.0.0.1:8000
 
-# 方式二：Python 标准库（无热重载）
+# 方式二：仅预览静态页面（不执行 PHP，注册/登录会提示无法连接认证服务）
+python serve.py            # 默认 http://127.0.0.1:8000，带自动热重载
+
+# 方式三：Python 标准库（无热重载）
 python -m http.server 8000
 ```
 **建议使用虚拟环境**
@@ -64,6 +76,16 @@ python -m http.server 8000
 浏览器打开 <http://127.0.0.1:8000/> 即可。
 
 **自动热重载**：使用 `serve.py` 时，修改 `html/css/js/json` 或图片等文件并保存后，浏览器会自动刷新，无需手动 F5。关闭热重载：`python serve.py --no-reload`；换端口：`python serve.py 8080`。
+
+## 注册 / 登录后端
+
+- 后端位于 `api/`（PHP 7.4 + PDO，默认 SQLite 开箱即用，生产可切 MySQL），详见 `api/README.md`。
+- 登录账号支持 **邮箱 / 用户名 / UUID**（均不区分大小写）；用户名、邮箱唯一，**昵称允许重复**。
+- 注册 / 登录页已接入真实接口，登录态为 PHP 会话（Cookie `gc_session`，HttpOnly + SameSite=Lax）。
+- `/uc` 读取真实用户资料，支持修改显示名称 / 描述 / 密码；修改邮箱需后续邮件验证码服务。
+- 管理员：先注册账号，再执行 `php api/tools/set_role.php <邮箱|用户名|UUID> super_admin` 后即可进入 `/console`。
+- **OIDC 预留**：已内置 `halo-plugin-oidc-server` 的 OIDC 客户端（授权码 + PKCE + JWKS 验签），在 `api/config.local.php` 的 `oidc` 中开启并填写凭据后，登录页会出现「使用 Halo 账号登录」。
+- 生产部署：站点根目录可直接托管静态文件，但主机需支持 PHP 7.4+（宝塔 / 虚拟主机 PHP）；Nginx 需拒绝 `/api/storage/` 访问。
 
 
 
@@ -86,10 +108,11 @@ python -m http.server 8000
 
 ## 部署说明
 
-- 主站 V1 为静态资源，可直接托管于任意静态服务器 / 宝塔面板站点根目录。
+- 主站前端为静态资源，可直接托管于站点根目录；**注册/登录需要 PHP 7.4+ 运行环境**（`api/` 目录必须可被 PHP 执行）。
+- 数据库默认 SQLite（`api/storage/users.sqlite`，自动建表）；生产建议在 `api/config.local.php` 中切换为 MySQL，并导入 `api/sql/schema.mysql.sql`。
 - 部署站（`p.galgame.city`）为 PHP 7.4 项目，详见 `docs/developpage.md`，后续单独搭建。
 - 统一登录继承主站点；主站导航使用站内路由（关于 `/about`、论坛 `/bbc`）。
 
 ## 交接
 
-后续开发或 AI 接手请先阅读：`jjwd/rh.md`（人话版）与 `jjwd/jq.md`（机器版）。
+后续开发或 AI 接手请先阅读：`jjwd/rh.md`（人话版）与 `jjwd/jq.md`（机器版）；后端与 OIDC 细节见 `api/README.md`。

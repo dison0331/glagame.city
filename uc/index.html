@@ -49,13 +49,13 @@
         <!-- 用户弹出菜单（桌面端默认展开，对应参考图） -->
         <div class="uc-user-menu" id="ucUserMenu">
           <div class="uc-user-card">
-            <span class="uc-avatar uc-avatar-md" aria-hidden="true">风</span>
+            <span class="uc-avatar uc-avatar-md" aria-hidden="true" data-user-avatar>风</span>
             <div class="uc-user-meta">
               <span class="uc-user-name" data-user-name>风铃</span>
-              <span class="uc-user-handle">@demouser</span>
+              <span class="uc-user-handle" data-user-handle>@demouser</span>
               <span class="uc-role-tag">
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.2 3 7.4 7 8.6 4-1.2 7-4.4 7-8.6V6z"/><path d="m9 12 2 2 4-4"/></svg>
-                超级管理员
+                <span data-user-role>普通用户</span>
               </span>
             </div>
           </div>
@@ -99,10 +99,10 @@
 
         <!-- 底部用户条 -->
         <button class="uc-user-bar" id="ucUserBar" type="button" aria-expanded="true" aria-controls="ucUserMenu">
-          <span class="uc-avatar uc-avatar-xs" aria-hidden="true">风</span>
+          <span class="uc-avatar uc-avatar-xs" aria-hidden="true" data-user-avatar>风</span>
           <span class="uc-user-bar-meta">
             <span class="uc-user-bar-name" data-user-name>风铃</span>
-            <span class="uc-user-bar-role">超级管理员</span>
+            <span class="uc-user-bar-role" data-user-role>普通用户</span>
           </span>
           <span class="uc-user-bar-icons" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
@@ -120,12 +120,12 @@
       <header class="uc-mobile-bar">
         <button class="uc-menu-btn" id="ucMenuBtn" type="button" aria-label="打开菜单" aria-controls="ucSidebar" aria-expanded="false">☰</button>
         <span class="uc-mobile-title">我的</span>
-        <span class="uc-avatar uc-avatar-xs" aria-hidden="true">风</span>
+        <span class="uc-avatar uc-avatar-xs" aria-hidden="true" data-user-avatar>风</span>
       </header>
 
       <!-- 顶部用户信息栏 -->
       <header class="uc-topbar" id="ucTop">
-        <span class="uc-avatar uc-avatar-lg" aria-hidden="true">风</span>
+        <span class="uc-avatar uc-avatar-lg" aria-hidden="true" data-user-avatar>风</span>
         <div class="uc-topbar-info">
           <h1 class="uc-topbar-name" data-user-name>风铃</h1>
           <p class="uc-topbar-handle" id="ucHandle">@demouser</p>
@@ -155,12 +155,13 @@
               <tbody>
                 <tr><th>显示名称</th><td data-user-name>风铃</td></tr>
                 <tr><th>用户名</th><td data-user-username>demouser</td></tr>
+                <tr><th>UUID</th><td><code class="uc-uuid" data-user-uuid>—</code></td></tr>
                 <tr>
                   <th>电子邮箱</th>
                   <td>
                     <span class="uc-cell-inline">
                       <span data-user-email>demouse@example.com</span>
-                      <svg class="uc-verified" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="已验证" role="img"><title>邮箱已验证</title><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+                      <svg class="uc-verified" data-email-verified hidden viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="已验证" role="img"><title>邮箱已验证</title><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
                     </span>
                   </td>
                 </tr>
@@ -169,12 +170,12 @@
                   <td>
                     <span class="uc-role-tag">
                       <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.2 3 7.4 7 8.6 4-1.2 7-4.4 7-8.6V6z"/><path d="m9 12 2 2 4-4"/></svg>
-                      超级管理员
+                      <span data-user-role>普通用户</span>
                     </span>
                   </td>
                 </tr>
                 <tr><th>描述</th><td class="uc-muted" id="ucInfoDesc">无</td></tr>
-                <tr><th>注册时间</th><td>2026-11-28 03:01</td></tr>
+                <tr><th>注册时间</th><td data-user-created>—</td></tr>
               </tbody>
             </table>
           </div>
