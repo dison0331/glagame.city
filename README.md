@@ -71,11 +71,17 @@ python serve.py            # 默认 http://127.0.0.1:8000，带自动热重载
 # 方式三：Python 标准库（无热重载）
 python -m http.server 8000
 ```
-**建议使用虚拟环境**
+**python 建议使用虚拟环境**
 
 浏览器打开 <http://127.0.0.1:8000/> 即可。
 
 **自动热重载**：使用 `serve.py` 时，修改 `html/css/js/json` 或图片等文件并保存后，浏览器会自动刷新，无需手动 F5。关闭热重载：`python serve.py --no-reload`；换端口：`python serve.py 8080`。
+
+**PHP 内置服务器**：`php -S` 会自动拒绝 `/api/storage/` 访问（见 `api/.htaccess`），但生产部署需在 Nginx/Apache 中配置拒绝。
+
+**php 7.4+**：主站前端无需 PHP，但注册/登录等后端接口需要 PHP 7.4+（`api/` 目录必须可被 PHP 执行）。
+
+**php 安装**：[php 安装与运行指南](demo/php-install.md)
 
 ## 注册 / 登录后端
 

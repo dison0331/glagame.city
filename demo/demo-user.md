@@ -1,14 +1,15 @@
-# Demo 用户与登录态策略说明
+# 用户账号与登录策略说明（现行版）
 
 > 适用项目：E:\gla（雾港·纸月 — Galgame 收录展示站）
-> 更新时间：2026-12-24
-> 状态：**前端演示阶段**，PHP 7.4 统一登录后端尚未接入；以下仅用于本地演示与联调，不具备真实安全性。
+> 更新时间：2026-12-25
+> 状态：**PHP 7.4 后端已接入**（`api/`，提交 `a2b86e5`「后台V1测试接入」）。
+> 早期「localStorage 演示登录（用户名 admin 即管理员）」方案已废弃，本文为现行策略。
 
 ---
 
 ## 一、一句话概括
 
-当前登录态完全由浏览器 `localStorage['site-auth']` 模拟：登录页不校验真实密码，用户名决定角色（`admin` / `administrator` 为超级管理员，其余为普通用户）；`/uc` 要求已登录，`/console` 要求超级管理员。
+真实登录态由 **PHP 服务端会话**决定；浏览器 `localStorage['site-auth']` 仅作首屏渲染缓存，不再作为鉴权依据。账号支持 **邮箱 / 用户名 / UUID** 登录，角色存于数据库 `gc_users.role`，管理员通过命令行脚本设置，不再有「用户名 admin 自动成为管理员」的规则。
 
 ---
 
@@ -16,120 +17,150 @@
 
 | 文件 | 作用 |
 |---|---|
-| `assets/js/auth.js` | 登录态读写与守卫：`window.Auth`（`KEY='site-auth'`、`get / isLoggedIn / isAdmin / login / logout / loginUrl / requireLogin / requireAdmin / safeRedirect`） |
-| `login/index.html` | 演示登录入口：非空校验通过后调用 `Auth.login()` 并按角色跳转 |
-| `uc/index.html` | 用户后台 `/uc`：`<head>` 调用 `Auth.requireLogin()` |
-| `console/index.html` | 管理后台 `/console`：`<head>` 调用 `Auth.requireAdmin()` |
-| `assets/js/uc.js` | `/uc` 交互；`initLogout` 清除登录态后跳 `/login`；`initAdminInfo` 不适用（uc 显示静态资料） |
-| `assets/js/console.js` | `/console` 交互；`initAdminInfo` 用 `Auth.get()` 填充侧栏管理员名称与 @用户名 |
+| `api/` | PHP 7.4 后端（登录 / 注册 / 会话 / 资料 / 改密 / OIDC 预留），详见 `api/README.md` |
+| `assets/js/auth.js` | 前端认证模块 `window.Auth`：调用 `/api/auth/*.php`、缓存用户、异步守卫、公共导航账户区 |
+| `login/index.html` | 登录页：`Auth.login(account, password)` → `POST /api/auth/login.php`；按角色默认跳转；OIDC 按钮仅在启用时显示 |
+| `register/index.html` | 注册页：`Auth.register(payload)` → `POST /api/auth/register.php`，成功自动登录进 `/uc/` |
+| `uc/index.html` + `assets/js/uc.js` | 用户后台：`Auth.requireLogin()`；资料/改密调用真实接口；退出调用 `Auth.logout()` |
+| `console/index.html` + `assets/js/console.js` | 管理后台：`Auth.requireAdmin()`；侧栏管理员信息取 `Auth.ready()`；退出调用 `Auth.logout()` |
+| `api/tools/set_role.php` | 命令行设置管理员：`php api/tools/set_role.php <邮箱\|用户名\|UUID> super_admin` |
 
 ---
 
-## 三、登录与角色规则（`login/index.html`）
+## 三、账号与注册规则（后端）
 
-1. 表单校验：账号、密码非空（邮箱格式按输入类型校验），不校验真实密码。
-2. 角色判定（用户名转小写后）：
+| 字段 | 规则 |
+|---|---|
+| `uuid` | 服务端生成 UUID v4，唯一；**可作登录账号** |
+| `username` | 唯一、不区分大小写；3–32 位，仅字母/数字/`_`/`-`；**可作登录账号** |
+| `email` | 唯一、不区分大小写；**可作登录账号**（OIDC 专用账号可为空） |
+| `display_name` | 昵称，**允许重复**，≤ 50 字符，默认同用户名 |
+| `password_hash` | `password_hash()` 存储（bcrypt 自带随机盐） |
+| `role` | `user`（默认）/ `super_admin` |
+| `status` | `active` / `disabled`（禁用后无法登录） |
 
-| 输入用户名 | `role` | `displayName` | 默认跳转 |
-|---|---|---|---|
-| `admin` / `administrator` | `super_admin` | `风铃` | `/console/`（自动规范为 `/console/?view=dashboard`） |
-| 其他任意非空用户名 | `user` | 输入的用户名 | `/uc/`（自动规范为 `/uc/?view=profile&tab=detail`） |
-
-3. `redirect` 参数：若登录地址带 `?redirect=`，校验通过后优先跳回该站内路径（`Auth.safeRedirect(fallback)` 仅允许以 `/` 开头且非 `//`、`/\` 的站内地址）；否则使用上表默认跳转。
-4. 每次登录都会覆盖旧的 `site-auth`。
+- 密码规则（注册与 `/uc` 改密一致）：**5–257 位**，仅允许字母、数字与 `!@#$%^&*.?`。
+- 注册成功自动登录并返回用户信息，前端跳 `/uc/`。
 
 ---
 
-## 四、本地存储结构与重置
+## 四、登录、角色与跳转
 
-- Key：`localStorage['site-auth']`
-- JSON 结构：
+1. 登录表单提交 `POST /api/auth/login.php`，参数 `{ account, password }`；`account` 可为邮箱、用户名或 UUID（均不区分大小写）。
+2. 服务端校验 `password_hash`、账号状态，成功后 `session_regenerate_id`，写入 HttpOnly + SameSite=Lax 的 `gc_session` 会话 Cookie。
+3. 登录成功默认跳转：
+   - `role === 'super_admin'` → `/console/`（自动规范为 `/console/?view=dashboard`）；
+   - 其他 → `/uc/`（自动规范为 `/uc/?view=profile&tab=detail`）。
+   - 若地址带 `?redirect=`，优先跳回该站内路径（`Auth.safeRedirect` 仅允许以 `/` 开头且非 `//`、`/\` 的站内地址）。
+4. 管理员设置：先正常注册账号，再执行 `php api/tools/set_role.php <邮箱|用户名|UUID> super_admin`；普通用户访问 `/console` 被送回 `/uc/`。
 
-```json
-{
-  "loggedIn": true,
-  "username": "admin",
-  "email": "",
-  "role": "super_admin",
-  "displayName": "风铃",
-  "loginAt": 1766500000000
-}
+---
+
+## 五、会话与缓存
+
+- **权威登录态**：PHP 会话 Cookie `gc_session` + `/api/auth/me.php` 校验。
+- **`localStorage['site-auth']`**：仅首屏缓存，字段来自 `Auth.setUser(user)`：
+  ```json
+  {
+    "loggedIn": true, "id": 1, "uuid": "…", "username": "…", "email": "…",
+    "role": "user", "displayName": "…", "description": "…", "status": "active",
+    "emailVerified": false, "createdAt": "…", "updatedAt": "…",
+    "lastLoginAt": "…", "loginAt": 1766…
+  }
+  ```
+- 清理缓存 ≠ 注销：仅删 localStorage 不会销毁服务端会话；真正退出必须走 `Auth.logout()`（调用 `POST /api/auth/logout.php` 并清缓存）。需要强制刷新用户信息用 `Auth.refresh()`。
+- 相关存储：`site-theme`（主题 `light|dark|system`）、`console-draft`（管理后台游戏草稿，尚未落库）。
+
+---
+
+## 六、前端 API（`window.Auth`）
+
+| 方法 | 说明 |
+|---|---|
+| `get()` | 读取本地缓存的用户对象或 `null`（仅用于首屏渲染） |
+| `isLoggedIn()` / `isAdmin()` | 基于缓存判断；`isAdminUser(user)` 兼容 `super_admin` / `admin` |
+| `ready()` / `refresh()` / `fetchMe()` | 请求 `/api/auth/me.php?optional=1` 获取/刷新服务端用户并同步缓存 |
+| `login(account, password)` | `POST /api/auth/login.php` |
+| `register(payload)` | `POST /api/auth/register.php`（`{ username, email, password, password2?, nickname? }`） |
+| `logout()` | 清缓存并 `POST /api/auth/logout.php` |
+| `updateProfile({ displayName, description })` | `POST /api/auth/profile.php`（成功后更新缓存） |
+| `changePassword({ oldPassword, password, password_confirm })` | `POST /api/auth/password.php` |
+| `providers()` | `GET /api/auth/providers.php`，探测 OIDC 是否启用 |
+| `requireLogin()` | 异步守卫：`<html>.auth-pending` 隐藏页面 → 校验会话 → 未登录 `location.replace('/login?redirect=…')` |
+| `requireAdmin()` | 异步守卫：未登录 → `/login?redirect=…`；已登录非管理员 → `/uc/?view=profile&tab=detail` |
+| `safeRedirect(fallback)` | 读取 `?redirect=` 并做站内地址白名单校验 |
+
+- 接口返回统一 `{ ok: true, ... }` / `{ ok: false, code, message }`；请求默认 `credentials: 'same-origin'`、JSON、`cache: 'no-store'`。
+- 失败提示：后端不可用时前端会提示「无法连接认证服务，请确认已通过 PHP 运行本站在线/本地环境」。
+- `auth.js` 还会监听 `auth:change` 事件，自动更新公共页面导航 `#account`（已登录显示头像 + 昵称，未登录显示「登陆」）。
+
+---
+
+## 七、页面数据：真实与演示边界
+
+| 位置 | 现状 |
+|---|---|
+| 公共页面导航账户区 | 真实：读取服务端登录态 |
+| `/login`、`/register` | 真实接口 |
+| `/uc` 资料（显示名称 / 用户名 / UUID / 邮箱 / 角色 / 描述 / 注册时间） | 真实后端用户数据（`Auth.ready()` 回填） |
+| `/uc` 修改显示名称 / 描述、修改密码 | 真实落库（`/api/auth/profile.php`、`/password.php`） |
+| `/uc` 修改电子邮箱弹窗 | 仅保留界面；后端无邮件验证码服务，提交会提示未接入 |
+| `/uc` 消息中心 | 前端空数据（`MSG_DATA = []`），待后端消息接口 |
+| `/console` 侧栏管理员信息、退出登录、路由守卫 | 真实会话（`/api/auth/me.php`、`/logout.php`） |
+| `/console` 游戏管理 / 热门推荐 | 读取 `data/all.json` + `data/hot.json`，改动仅写 `localStorage['console-draft']`，可导出 JSON / 重置演示；**未落库** |
+| `/console` 用户管理 | 静态演示行（1 条），未接 `/api` 用户列表 |
+| `/console` 评论审核 / 站点设置 | 占位空态 / 只读展示 `SITE_CONFIG` |
+
+---
+
+## 八、本地运行与测试路径
+
+> 需要 PHP 7.4+（扩展 `pdo_sqlite` 或 `pdo_mysql`、`curl`、`openssl`、`json`、`mbstring`、`session`）。
+> `python serve.py` 只托管静态页面、**不执行 PHP**，注册/登录会提示无法连接认证服务。
+
+```bash
+# 项目根目录启动（静态页面 + PHP 接口）
+php -S 127.0.0.1:8000
 ```
 
-- 判定逻辑：
-  - `Auth.isLoggedIn()` ⇔ `loggedIn === true`；
-  - `Auth.isAdmin()` ⇔ `role === 'super_admin'`；
-  - `Auth.logout()` 直接 `localStorage.removeItem('site-auth')`。
-- 手动重置（浏览器控制台或 DevTools → Application → Local Storage）：
-  - 退出登录：删掉 `site-auth` 即可；或清空站点 localStorage（也会清掉主题选择 `site-theme`）。
-- 相关本地存储：
-  - `site-theme`：主题选择 `light | dark | system`（全站共用）；
-  - `console-draft`：管理后台游戏数据草稿（见第六节）。
+首次访问自动在 `api/storage/users.sqlite` 建表（`gc_users`、`gc_user_identities`）。
+
+测试路径：
+1. 打开 `/register` 注册账号（含昵称）→ 自动登录并进入 `/uc/`。
+2. 未登录直接访问 `/uc/` 或 `/console/` → 跳 `/login?redirect=…`。
+3. 普通用户登录 → 默认进 `/uc/`；手动访问 `/console/` 应被送回 `/uc/`。
+4. 提升管理员：`php api/tools/set_role.php <邮箱|用户名|UUID> super_admin`，重新登录后默认进 `/console/`。
+5. 修改显示名称/描述、修改密码 → 刷新后仍保留（真实落库）。
+6. 退出登录 → 调 `/api/auth/logout.php` 销毁会话并跳 `/login`。
 
 ---
 
-## 五、页面守卫
+## 九、安全边界与部署
 
-| 页面 | 调用 | 未满足条件时的行为 |
-|---|---|---|
-| `/uc` | `Auth.requireLogin()` | 未登录：`location.replace('/login?redirect=' + encodeURIComponent(pathname + search))` |
-| `/console` | `Auth.requireAdmin()` | 未登录：同上跳 `/login?redirect=…`；已登录但 `role !== 'super_admin'`：`location.replace('/uc/?view=profile&tab=detail')` |
-| 退出登录 | 侧栏「退出登录」 | `Auth.logout()` 后跳 `/login` |
-
-说明：守卫在页面 `<head>` 中同步执行（`auth.js` 同步加载），未通过时立即整页跳转，不渲染受保护内容。
+- 前端守卫（`auth-pending` / `requireLogin` / `requireAdmin`）只改善体验，**敏感操作必须由服务端会话与角色鉴权**；业务接口需继续校验会话与 `role`/`status`。
+- 生产环境必须 HTTPS（Cookie 在 HTTPS 下带 Secure）；建议切 MySQL（`api/config.local.php`，建表脚本 `api/sql/schema.mysql.sql`）。
+- `api/storage/` 禁止公网访问（Apache 用 `.htaccess`，Nginx 加 `location ^~ /api/storage/ { deny all; }`）；`api/config.local.php` 与 `*.sqlite` 已 gitignore。
+- 写操作有同源校验（Origin / Sec-Fetch-Site）；密码永不明文存储。
 
 ---
 
-## 六、演示数据与登录态的关系（目前是分离的）
+## 十、OIDC 预留（halo-plugin-oidc-server）
 
-| 位置 | 展示内容 | 是否随登录用户变化 |
-|---|---|---|
-| `/uc` 页面资料（侧栏、顶栏、详情表、弹窗默认值） | 固定演示资料：显示名称 `风铃`、用户名 `demouser`、邮箱 `demouse@example.com`、角色 `超级管理员` | 否（无论谁登录都显示这套） |
-| `/uc` 资料修改 / 改密 / 改邮箱 | 仅前端校验 + 回写当前页面 DOM；刷新后还原（不落库） | — |
-| `/uc` 消息中心 | `uc.js` 中 `MSG_DATA = []`，空数据，不预置示例通知 | — |
-| `/console` 侧栏管理员信息 | `Auth.get()` 的 `displayName`（缺省 `username`）与 `@username` | 是 |
-| `/console` 用户管理列表 | 静态演示 1 条：风铃 / demouser / demouse@example.com / 超级管理员 / 2026-11-28 03:01 | 否 |
-| `/console` 游戏与热门管理 | 读取 `data/all.json` + `data/hot.json`，改动写入 `localStorage['console-draft']`（`{ all, hot }`）；可「导出 JSON」或「重置演示」 | 否 |
+- 标准授权码流程 + PKCE S256；state / nonce；Discovery；JWKS（RS256）验签；UserInfo `sub` 一致性校验。
+- 默认 `oidc.enabled = false`；在 `api/config.local.php` 填 `issuer / client_id / client_secret` 并开启后，登录页自动显示「使用 Halo 账号登录」。
+- 回调地址：`{站点地址}/api/oidc/callback.php`（Halo 中登记需完全一致）；Scope：`openid profile email`。
+- 外部身份按 `(provider, issuer, sub)` 存于 `gc_user_identities`，不按用户名/邮箱识别；`link_by_email` 默认关闭，`auto_create` 默认开启。
+- 详细步骤见 `api/README.md`。
 
 ---
 
-## 七、典型测试路径
+## 十一、常见问题
 
-1. **未登录访问 `/console/`** → 应跳到 `/login/?redirect=%2Fconsole%2F`（或 `/login?redirect=…`）。
-2. **用用户名 `admin` + 任意非空密码登录** → 进入 `/console/?view=dashboard`；侧栏显示 风铃 / `@admin`。
-3. **在 `/console/` 点击「退出登录」** → 清除 `site-auth`，跳 `/login`；再访问 `/console/` 应被拦截。
-4. **用普通用户名（如 `tester`）登录** → 进入 `/uc/?view=profile&tab=detail`；此时直接访问 `/console/` 应被送回 `/uc/`。
-5. **未登录访问 `/uc/`** → 跳 `/login?redirect=…`；登录后跳回原地址。
-6. **登录页带 `?redirect=/console/?view=games`**：普通用户登录会跳往 `/console/…`，随即被 `requireAdmin` 送回 `/uc/`；`admin` 登录则直达。
-
----
-
-## 八、安全边界（务必注意）
-
-- 登录标记保存在浏览器 localStorage，**用户可自行伪造/修改**；`admin` 判定只是命名约定，不是安全机制。
-- 不要在生产环境依赖前端守卫或 localStorage 中的 `role` 做权限控制。
-- 守卫仅用于演示阶段的页面跳转体验。
-
----
-
-## 九、后端接入迁移清单（PHP 7.4）
-
-1. 登录页改为提交 `POST /login`（邮箱/用户名 + 密码），后端校验密码（加盐哈希存储）、建立服务端 Session。
-2. `/uc`、`/console` 的访问控制改由服务端 Session + 角色（RBAC）判定；未登录由后端 302 到 `/login`，非管理员 302 到 `/uc/`。
-3. `assets/js/auth.js`：`get() / isLoggedIn() / isAdmin()` 改为读取服务端登录态（接口或模板注入）；`login/logout` 改为调用后端接口；`requireLogin/requireAdmin` 可保留为前端兜底或移除。
-4. 移除演示规则：用户名 `admin` 自动成为超级管理员、登录不校验密码。
-5. `/uc` 的资料/密码/邮箱、`/console` 的游戏数据、用户管理、站点设置全部改为后端持久化；`console-draft` 与导出 JSON 仅作为过渡演示。
-6. 统一登录口径（见 `docs/idea.md`）：主站独立注册/登录，邮箱作为账号，密码加盐加密存储；不与「风铃的博客」登录系统绑定（可选绑定，默认不绑定）。
-
----
-
-## 十、常见问题
-
-- **为什么用 `admin` 登录后 `/uc` 显示的还是 demouser？**
-  `/uc` 资料页目前是静态演示资料，未与登录账号联动；仅 `/console` 侧栏读取 `site-auth` 的名称。
-- **为什么普通用户直接打不开 `/console`？**
-  `console/index.html` 的 `Auth.requireAdmin()` 会把非 `super_admin` 送回 `/uc/`。
-- **如何切换角色？**
-  退出登录后换用户名重新登录（`admin` / `administrator` = 管理员，其余 = 普通用户）。
-- **修改资料/密码/邮箱、游戏变更为什么刷新就没了？**
-  后端未接入；`/uc` 表单只做前端回写，`/console` 游戏改动在 `console-draft`（可用导出 JSON 保留，或手动替换 `data/*.json`）。
+- **为什么登录后不再认 `admin` 用户名？**
+  旧演示规则已废弃；现在角色只看数据库 `gc_users.role`，需用 `api/tools/set_role.php` 提权。
+- **删了 localStorage 为什么还算登录？**
+  `site-auth` 只是缓存；真正登录态在 PHP 会话 Cookie，需 `Auth.logout()` 或退出登录。
+- **注册/登录提示无法连接认证服务？**
+  当前用的不是 PHP 服务器（例如 `python serve.py`）；改用 `php -S 127.0.0.1:8000`。
+- **修改邮箱 / 游戏改动的数据去哪了？**
+  修改邮箱待邮件验证码服务；游戏改动在 `console-draft`（可导出 JSON），均未落库。

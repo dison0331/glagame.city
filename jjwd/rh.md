@@ -233,20 +233,20 @@ jjwd/                         交接文档（就是本目录）
 > 页面文件：`console/index.html`、`assets/css/console.css`、`assets/js/console.js`（另复用 `assets/js/auth.js`、`assets/js/config.js`、`assets/js/theme.js`）。
 > 视觉：布局学 Halo 后台（左侧分组栏 + 顶栏 + 内容区），配色与质感沿用站点主题变量（亮色米黄底 + 蓝紫强调 / 暗色 / 毛玻璃）。
 
-### 登录与权限（演示）
+### 登录与权限（已接入 PHP 会话）
 
-- `/console` 在 `<head>` 同步加载 `auth.js` 并调用 `Auth.requireAdmin()`：
+- `/console` 在 `<head>` 同步加载 `auth.js` 并调用 `Auth.requireAdmin()`（异步校验 `/api/auth/me.php`）：
   - 未登录 → `/login?redirect=<当前地址>`；
   - 已登录但非超级管理员 → 回 `/uc/?view=profile&tab=detail`；
-  - 仅 `role === 'super_admin'` 可进入。
-- 演示登录规则（`login/index.html`）：用户名 `admin`（或 `administrator`）登录记为超级管理员（显示名称 风铃），登录后默认回 `/console/`；其他用户名为普通用户，默认回 `/uc/`。
-- 前端守卫仅演示提示，正式环境必须由 PHP 会话 + 角色鉴权。
+  - 仅 `role === 'super_admin'`（前端亦兼容 `admin`）可进入。
+- 角色来自数据库 `gc_users.role`；管理员需先注册账号，再执行 `php api/tools/set_role.php <邮箱|用户名|UUID> super_admin`（不再使用「用户名 admin 自动为管理员」的旧演示规则）。
+- 前端守卫仅改善体验，敏感操作由服务端会话与角色鉴权（详见第十三节）。
 
 ### 视图与路由
 
 - 默认 `/console/?view=dashboard`；支持 `dashboard / games / hot / comments / users / settings`。
 - 地址自动规范化：`/console`、`/console/index.html` → `/console/`，缺省 `view` 补 `dashboard`；标签切换用 `pushState`，`popstate` 还原。
-- 左侧栏：品牌「雾港·纸月 / 管理后台」；导航分组：总览、内容（游戏管理 / 热门推荐）、互动（评论审核 / 用户管理）、系统（站点设置）；底部管理员卡片（显示当前 `site-auth` 的显示名与 `@用户名`）、外观三态切换、返回主站、退出登录。
+- 左侧栏：品牌「雾港·纸月 / 管理后台」；导航分组：总览、内容（游戏管理 / 热门推荐）、互动（评论审核 / 用户管理）、系统（站点设置）；底部管理员卡片（显示 `Auth.ready()` 返回的当前登录用户显示名与 `@用户名`）、外观三态切换、返回主站、退出登录。
 
 ### 各视图功能
 
