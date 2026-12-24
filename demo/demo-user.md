@@ -135,7 +135,74 @@ php -S 127.0.0.1:8000
 
 ---
 
-## 九、安全边界与部署
+## 九、测试数据的备份、恢复与清理
+
+测试注册的账号存在数据库里：默认 SQLite 为 `api/storage/users.sqlite`（表 `gc_users`、`gc_user_identities`）；`api/storage/*` 已被 `.gitignore` 忽略，不会进入 Git。以下命令均在项目根目录执行，按实际账号替换示例值。
+
+### 9.1 测试前备份、测试后还原（SQLite，推荐）
+
+```powershell
+# 测试前：先 Ctrl + C 停掉 php -S，再备份
+Copy-Item E:\gla\api\storage\users.sqlite E:\gla\api\storage\users.sqlite.bak
+
+# 测试结束：服务停止状态下还原，再删掉备份文件
+Copy-Item E:\gla\api\storage\users.sqlite.bak E:\gla\api\storage\users.sqlite -Force
+Remove-Item E:\gla\api\storage\users.sqlite.bak
+```
+
+### 9.2 全量清空（回到「无用户」初始状态）
+
+适用于测试账号不需要保留、希望交付时库是干净的场景。**先 Ctrl + C 停掉 `php -S`**：
+
+```powershell
+Remove-Item E:\gla\api\storage\users.sqlite* -Force
+```
+
+- 通配符同时清理可能存在的 `users.sqlite-wal` / `-shm` / `-journal`。
+- 删除后无需手动建表：下一次注册/登录请求时后端会自动重建 `gc_users`、`gc_user_identities` 空表。
+
+### 9.3 只删测试账号 / 恢复角色（保留其他账号）
+
+不必停服务。查看当前所有用户：
+
+```powershell
+php -r '$p=new PDO("sqlite:E:/gla/api/storage/users.sqlite"); foreach($p->query("SELECT id,username,email,display_name,role,created_at FROM gc_users") as $r){ echo $r["id"]." | ".$r["username"]." | ".$r["email"]." | ".$r["display_name"]." | ".$r["role"]." | ".$r["created_at"].PHP_EOL; }'
+```
+
+按用户名或邮箱删除测试账号：
+
+```powershell
+php -r '$p=new PDO("sqlite:E:/gla/api/storage/users.sqlite"); $st=$p->prepare("DELETE FROM gc_users WHERE username = ? OR email = ?"); $st->execute(["测试用户名","测试邮箱"]); echo "deleted rows: ".$st->rowCount().PHP_EOL;'
+```
+
+仅把测试管理员恢复为普通用户：
+
+```powershell
+php api/tools/set_role.php 测试账号 user
+```
+
+### 9.4 MySQL 环境
+
+切换 MySQL 后（`api/config.local.php` 中 `db.driver = 'mysql'`），在数据库管理工具（宝塔 phpMyAdmin 或命令行）执行：
+
+```sql
+SET FOREIGN_KEY_CHECKS = 0;
+TRUNCATE TABLE gc_user_identities;
+TRUNCATE TABLE gc_users;
+SET FOREIGN_KEY_CHECKS = 1;
+```
+
+或删除数据库后重新导入 `api/sql/schema.mysql.sql`。
+
+### 9.5 注意事项
+
+- **删除用户后浏览器里的旧会话**：`gc_session` Cookie 可能还在，但后端查不到对应用户会按未登录处理；保险起见在页面上退出登录，或清除该站点 Cookie。
+- **OIDC 关联**：当前 `oidc.enabled = false`，`gc_user_identities` 为空。以后启用 OIDC 并产生关联记录时，删除某个用户前先删 `gc_user_identities` 中对应 `user_id` 的行（SQLite 外键级联需显式开启 `PRAGMA foreign_keys = ON`，默认未开）。
+- **生产禁止随意清库**：9.2 与 9.4 会删除全部账号，只能在本地/测试环境执行。
+
+---
+
+## 十、安全边界与部署
 
 - 前端守卫（`auth-pending` / `requireLogin` / `requireAdmin`）只改善体验，**敏感操作必须由服务端会话与角色鉴权**；业务接口需继续校验会话与 `role`/`status`。
 - 生产环境必须 HTTPS（Cookie 在 HTTPS 下带 Secure）；建议切 MySQL（`api/config.local.php`，建表脚本 `api/sql/schema.mysql.sql`）。
@@ -144,7 +211,7 @@ php -S 127.0.0.1:8000
 
 ---
 
-## 十、OIDC 预留（halo-plugin-oidc-server）
+## 十一、OIDC 预留（halo-plugin-oidc-server）
 
 - 标准授权码流程 + PKCE S256；state / nonce；Discovery；JWKS（RS256）验签；UserInfo `sub` 一致性校验。
 - 默认 `oidc.enabled = false`；在 `api/config.local.php` 填 `issuer / client_id / client_secret` 并开启后，登录页自动显示「使用 Halo 账号登录」。
@@ -154,7 +221,7 @@ php -S 127.0.0.1:8000
 
 ---
 
-## 十一、常见问题
+## 十二、常见问题
 
 - **为什么登录后不再认 `admin` 用户名？**
   旧演示规则已废弃；现在角色只看数据库 `gc_users.role`，需用 `api/tools/set_role.php` 提权。

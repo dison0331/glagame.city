@@ -28,6 +28,19 @@
 
 ## 2. 先检查本机是否已经装了 PHP
 
+> **自动检测（推荐，Windows）**：无需手动逐条敲命令，可直接双击 `demo/check-php.bat`，或在项目根目录执行：
+> ```powershell
+> powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\check-php.ps1
+> # 机器可读输出（供其它脚本调用）
+> powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\check-php.ps1 -Json
+> ```
+> Linux（bash）使用同目录的 `demo/check-php.sh`，无需安装任何依赖（只用 bash 与 coreutils）：
+> ```bash
+> bash demo/check-php.sh
+> bash demo/check-php.sh --json
+> ```
+> 两个脚本检测项一致、输出结构一致（`status / item / detail / advice`）；退出码 `0` 表示无 FAIL（允许 WARN），`1` 表示存在 FAIL。检测项：PHP 可执行文件是否在 PATH、版本是否 ≥ 7.4、`php.ini` 是否加载、必需扩展（按当前 SQLite/MySQL 驱动判断）、项目文件完整性、`api/storage` 可写性、8000 端口是否被占用。
+
 打开终端（Windows 用 PowerShell 或 Git Bash，macOS/Linux 用 Terminal）：
 
 ```bash
