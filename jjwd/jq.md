@@ -62,7 +62,7 @@
     "login/index.html": "登录页（/login）",
     "register/index.html": "注册页（/register）",
     "uc/index.html": "用户后台（/uc，Halo 风格个人中心）",
-    "console/index.html": "管理后台（/console，占位）",
+    "console/index.html": "管理后台（/console，Halo 风格后台：总览 / 游戏管理 / 热门推荐 / 评论审核 / 用户管理 / 站点设置）",
     "VERSION": "版本号纯文本",
     "README.md": "使用与开发说明",
     "CHANGELOG.md": "更新日志",
@@ -71,13 +71,15 @@
     "assets/css/theme-dark.css": "暗色主题变量（兼 :root 兜底）",
     "assets/css/theme-light.css": "亮色主题变量（暖米黄底 + 蓝紫主色）",
     "assets/css/uc.css": "用户后台 /uc 页面级样式（左侧栏 + 顶栏 + 标签页 + 弹窗，断点 768px）",
-    "assets/js/auth.js": "登录态演示与页面守卫（window.Auth：KEY='site-auth'，get/isLoggedIn/login/logout/requireLogin/loginUrl/safeRedirect）",
+    "assets/css/console.css": "管理后台 /console 页面级样式（侧栏 + 统计卡 + 表格 + 开关 + 弹窗，断点 768px）",
+    "assets/js/auth.js": "登录态演示与页面守卫（window.Auth：KEY='site-auth'，get/isLoggedIn/isAdmin/login/logout/requireLogin/requireAdmin/loginUrl/safeRedirect）",
     "assets/js/config.js": "站点配置（唯一配置入口）",
     "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
     "assets/js/hotgames.js": "热门游戏模块 window.HotGames",
     "assets/js/theme.js": "主题切换模块（light/dark/system，写 html[data-theme]）",
     "assets/js/main.js": "入口编排（IIFE，DOMContentLoaded 启动）",
     "assets/js/uc.js": "用户后台 /uc 交互（标签页/抽屉/主题/编辑弹窗/表单校验/轻提示）",
+    "assets/js/console.js": "管理后台 /console 交互（视图路由/数据层+localStorage 草稿/游戏与热门管理/弹窗/主题/抽屉）",
     "assets/img/placeholder.svg": "封面占位图",
     "data/hot.json": "热门游戏数据数组",
     "data/all.json": "全部游戏数据数组",
@@ -182,17 +184,19 @@
       "path": "assets/js/auth.js",
       "role": "登录态演示与页面守卫（全局 window.Auth）",
       "storage_key": "site-auth",
-      "storage_shape": {"loggedIn": "boolean", "username": "string", "email": "string", "loginAt": "number(ms)"},
+      "storage_shape": {"loggedIn": "boolean", "username": "string", "email": "string", "role": "string(super_admin|user)", "displayName": "string", "loginAt": "number(ms)"},
       "api": {
         "get": "返回登录标记对象或 null",
         "isLoggedIn": "boolean",
-        "login": "login({username,email}) 写入 localStorage['site-auth'] 并返回数据",
+        "isAdmin": "role === 'super_admin' 时为 true",
+        "login": "login({username,email,role,displayName}) 写入 localStorage['site-auth'] 并返回数据",
         "logout": "移除 localStorage['site-auth']",
         "loginUrl": "返回 '/login?redirect=' + encodeURIComponent(pathname + search)",
         "requireLogin": "未登录时 location.replace 到登录地址并返回 false；已登录返回 true",
+        "requireAdmin": "未登录 → /login?redirect=…；已登录但非 super_admin → /uc/?view=profile&tab=detail；仅管理员返回 true",
         "safeRedirect": "读取 ?redirect=，仅允许站内绝对路径（/ 开头且非 // 或 /\\），否则返回 fallback（默认 /uc/）"
       },
-      "notes": "后端 PHP 统一登录接入后，只需将 get()/isLoggedIn() 改为读取服务端登录态；当前不校验真实密码。"
+      "notes": "后端 PHP 统一登录接入后，只需将 get()/isLoggedIn()/isAdmin() 改为读取服务端登录态与角色；当前不校验真实密码。演示登录规则：login/index.html 中用户名 admin / administrator 记为 super_admin（显示名 风铃），其余为 user。"
     },
     {
       "path": "assets/css/uc.css",
@@ -216,6 +220,48 @@
         "initKeys: Esc 关闭最上层弹窗→编辑菜单→抽屉；Ctrl/Cmd+Enter 提交当前弹窗表单",
         "initPwdToggles: [data-toggle-pwd] 切换密码输入框 type 与眼睛图标",
         "initForms: [data-close-modal] 关闭所在弹窗；资料校验（显示名称必填 ≤50、邮箱 ≤100、描述 ≤2048，成功后关闭弹窗 + Toast + 回写显示）；修改密码校验（旧密码必填；新密码 5–257 位且匹配 /^[A-Za-z0-9!@#$%^&*.?]+$/；确认一致；成功后关闭弹窗 + Toast）；修改邮箱校验（发送验证码前 toast 提示空/格式错误；60s 倒计时；验证成功回写详情并刷新资料弹窗邮箱）；每次打开弹窗重置/回填表单（对齐 Halo 重新挂载）"
+      ]
+    },
+    {
+      "path": "console/index.html",
+      "role": "管理后台 /console 页面（Halo 后台布局：左侧分组栏 + 顶栏 + 视图区）",
+      "auth_guard": "head 同步加载 auth.js 并调用 Auth.requireAdmin()；未登录 → /login?redirect=…；非 super_admin → /uc/?view=profile&tab=detail",
+      "key_nodes": {
+        "sidebar": "#consoleSidebar（品牌 + 导航：总览 / 内容：游戏管理、热门推荐 / 互动：评论审核、用户管理 / 系统：站点设置；底部管理员卡 #adminName/#adminHandle、外观 .console-theme-btn、返回主站、#consoleLogout）",
+        "topbar": ".console-topbar > #consoleTitle + .console-topbar-note",
+        "views": ".console-view[data-view-panel=dashboard|games|hot|comments|users|settings]",
+        "dashboard": "#statGames / #statHot / #statUsers / #statComments / #consoleRecentGames",
+        "games": "#gamesSearch / .console-chip[data-filter=all|hot|cool] / #gamesCount / #gamesExportBtn / #gamesResetBtn / #gamesAddBtn / #gamesBatch（#batchHot/#batchCool/#batchDelete）/ #gamesSelectAll / #gamesTableBody / #gamesPageInfo / #gamesPrev / #gamesNext",
+        "hot": "#hotCount / #hotList（[data-hot-up] / [data-hot-down] / [data-hot-rm]）",
+        "settings": "#cfgTitle / #cfgSubtitle / #cfgHotData / #cfgAllData / #cfgVersion",
+        "modals": "#gameModal（#gameForm：gameName / gameAuthor / gameImg + #gameImgPreview / gameDesc / gameLink / #gameFormMsg）/ #confirmModal（#confirmTitle/#confirmText/#confirmOk）/ #exportModal（#exportAll / #exportHot / [data-copy]）"
+      },
+      "responsive": "< 768px 侧边栏转抽屉（#consoleMenuBtn + #consoleScrim）",
+      "notes": "配色全部走主题变量；统计中注册用户为演示值 1，待审评论 0；用户管理为静态演示行。"
+    },
+    {
+      "path": "assets/css/console.css",
+      "role": "管理后台 /console 页面级样式",
+      "sections": ["console-layout 220px 侧栏 + 主区", "console-sidebar / console-nav / console-side-foot / console-theme-btn", "console-topbar / console-content / console-view", "console-stats / console-dash-grid", "console-toolbar / console-search / console-chips / console-batch", "console-table / console-switch / console-pagination", "console-hot-item", "console-placeholder / console-desc-list", "console-modal / console-toast", "@media max-width:1080px / 767px"],
+      "notes": "颜色全部走主题变量；亮色沿用米黄底 + 蓝紫强调。"
+    },
+    {
+      "path": "assets/js/console.js",
+      "role": "管理后台 /console 交互脚本",
+      "storage_key": "console-draft",
+      "storage_shape": {"all": "Game[]（草稿的全部游戏）", "hot": "Game[]（草稿的热门游戏，顺序即展示顺序）"},
+      "data_source": "fetch data/all.json、data/hot.json（基于 SITE_CONFIG.allDataUrl / hotDataUrl）；存在草稿时优先使用草稿；Game 字段固定 name/img/author/desc/link 字符串",
+      "behavior": [
+        "initAdminInfo: 从 Auth.get() 写入 #adminName / #adminHandle",
+        "initTheme: 读写 site-theme，prefers-color-scheme 变化时若为 system 实时应用",
+        "initDrawer / initLogout: 抽屉开关；退出清除 site-auth 并跳 /login",
+        "initViews: 视图切换 dashboard|games|hot|comments|users|settings；pushState /console/?view=…；/console、/console/index.html 归一为 /console/ 并补全 view；popstate 同步；[data-goto] 快捷跳转",
+        "loadStore/store: 读取 JSON 合并 localStorage['console-draft']；addGame/updateGame/removeGames/setHotBatch/moveHot/resetStore 均写草稿；normalizeHot 剔除不在 all 的热门",
+        "initGamesEvents: 搜索/筛选/分页/全选/行内勾选/热门开关/编辑/删除（确认弹窗）/批量热门与批量删除/导出/重置演示",
+        "initGameForm: 新增与编辑校验（名称必填且唯一、作者/简介/链接必填、link 以 http(s):// 或 / 开头、img 留空用占位图），图片实时预览，Ctrl+Enter 提交，Esc 关闭",
+        "initHotEvents: 热门上移/下移/移除（确认弹窗）",
+        "initExport: 弹窗展示 all/hot JSON 并支持复制（clipboard + 降级 execCommand）",
+        "renderDashboard / renderGames / renderHot / renderSettings: 渲染总览、表格（每页 8 条）、热门列表、站点设置只读信息"
       ]
     },
     {

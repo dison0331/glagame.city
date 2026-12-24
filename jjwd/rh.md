@@ -44,7 +44,7 @@ hot/index.html                热门游戏页（/hot）
 login/index.html              登录页（/login）
 register/index.html           注册页（/register）
 uc/index.html                 用户后台（/uc，Halo 风格个人中心）
-console/index.html            管理后台（/console，占位）
+console/index.html            管理后台（/console，Halo 风格后台）
 VERSION                       版本号（当前 0.1.0）
 README.md                     使用说明（给人看的简版）
 CHANGELOG.md                  更新日志
@@ -54,6 +54,7 @@ assets/
   css/theme-dark.css          暗色主题变量（兼 :root 兜底）
   css/theme-light.css         亮色主题变量（暖米黄底 + 蓝紫主色）
   css/uc.css                  用户后台 /uc 页面级样式（左侧栏 + 顶栏 + 标签页 + 弹窗）
+  css/console.css             管理后台 /console 页面级样式（侧栏 + 统计 + 表格 + 弹窗）
   js/config.js                站点配置（改标题/背景/数据地址都在这里）
   js/menu.js                  顶部菜单：自适应折叠 + 滚动收起/滑出
   js/hotgames.js              热门游戏：读 JSON、渲染卡片、点击放大
@@ -61,6 +62,7 @@ assets/
   js/theme.js                 主题切换（亮 / 暗 / 系统）
   js/main.js                  入口：设置标题、背景轮换、启动上面两个模块
   js/uc.js                    用户后台 /uc 交互（标签页/抽屉/主题/编辑弹窗/表单校验）
+  js/console.js               管理后台 /console 交互（视图路由/游戏与热门管理/弹窗/主题）
   img/placeholder.svg         封面占位图（还没有真实封面时用它）
 data/
   hot.json                    热门游戏数据（首页展示的就是它）
@@ -223,3 +225,44 @@ jjwd/                         交接文档（就是本目录）
 - 所有颜色走主题变量，亮/暗自动适配；本轮为 `theme-light.css` / `theme-dark.css` 新增 `--success`（已验证 / 成功提示色）；
 - 页面数据目前为静态示例（显示名称 风铃 / 用户名 demouser / 邮箱 demouse@example.com），登录态与资料保存待接入 PHP 后端后替换；
 - 「文章 / 收藏和点赞 / 主题设置」为占位入口，点击仅弹出轻提示，不跳转。
+
+---
+
+## 十二、/console 管理后台（2026-12-24）
+
+> 页面文件：`console/index.html`、`assets/css/console.css`、`assets/js/console.js`（另复用 `assets/js/auth.js`、`assets/js/config.js`、`assets/js/theme.js`）。
+> 视觉：布局学 Halo 后台（左侧分组栏 + 顶栏 + 内容区），配色与质感沿用站点主题变量（亮色米黄底 + 蓝紫强调 / 暗色 / 毛玻璃）。
+
+### 登录与权限（演示）
+
+- `/console` 在 `<head>` 同步加载 `auth.js` 并调用 `Auth.requireAdmin()`：
+  - 未登录 → `/login?redirect=<当前地址>`；
+  - 已登录但非超级管理员 → 回 `/uc/?view=profile&tab=detail`；
+  - 仅 `role === 'super_admin'` 可进入。
+- 演示登录规则（`login/index.html`）：用户名 `admin`（或 `administrator`）登录记为超级管理员（显示名称 风铃），登录后默认回 `/console/`；其他用户名为普通用户，默认回 `/uc/`。
+- 前端守卫仅演示提示，正式环境必须由 PHP 会话 + 角色鉴权。
+
+### 视图与路由
+
+- 默认 `/console/?view=dashboard`；支持 `dashboard / games / hot / comments / users / settings`。
+- 地址自动规范化：`/console`、`/console/index.html` → `/console/`，缺省 `view` 补 `dashboard`；标签切换用 `pushState`，`popstate` 还原。
+- 左侧栏：品牌「雾港·纸月 / 管理后台」；导航分组：总览、内容（游戏管理 / 热门推荐）、互动（评论审核 / 用户管理）、系统（站点设置）；底部管理员卡片（显示当前 `site-auth` 的显示名与 `@用户名`）、外观三态切换、返回主站、退出登录。
+
+### 各视图功能
+
+- **总览**：统计卡（全部游戏 / 热门推荐 / 注册用户（演示 1）/ 待审评论 0）、最近收录（最后 5 条，带热门标签）、快捷操作入口。
+- **游戏管理**：
+  - 数据来自 `data/all.json` 与 `data/hot.json`；演示改动写入 `localStorage['console-draft']`（`{ all: [...], hot: [...] }`），不改真实 JSON 文件；提供「导出 JSON」（弹窗查看并复制 all/hot）与「重置演示」（确认后清除草稿并恢复初始数据）。
+  - 搜索（名称/作者/简介）、筛选（全部/热门/未热门）、分页（每页 8 条）、行内热门开关、编辑/删除、表头全选、勾选后批量设为热门/取消热门/批量删除。
+  - 游戏字段严格保持五项字符串：`name / img / author / desc / link`；名称唯一；img 留空用 `assets/img/placeholder.svg`；link 需以 `http(s)://` 或 `/` 开头。
+  - 新增/编辑弹窗复用 `.field` 表单样式，图片实时预览，Ctrl+Enter 提交，Esc 关闭。
+- **热门推荐**：按 `hot.json` 顺序列出热门游戏，支持上移/下移调整顺序、移除热门；空态提示去游戏管理开启热门。
+- **评论审核**：占位空态（待自建 PHP 后端接入）。
+- **用户管理**：静态演示列表 1 条（风铃 / demouser / demouse@example.com / 超级管理员 / 2026-11-28 03:01）。
+- **站点设置**：只读展示 `window.SITE_CONFIG` 的站点标题、副标题、热门/全部数据地址、版本号。
+
+### 约定与说明
+
+- 窄屏 `< 768px` 侧边栏转抽屉（汉堡按钮 + 遮罩）；表格横向滚动；统计卡 2 列。
+- 主题切换与全站共用 `localStorage['site-theme']`，支持系统实时跟随。
+- 后端未接入：游戏增删改/热门顺序仅保存在浏览器草稿，导出 JSON 后需手动替换 `data/*.json`；用户、评论、站点设置写入待 PHP。

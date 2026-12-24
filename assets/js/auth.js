@@ -30,10 +30,17 @@
       loggedIn: true,
       username: (user && user.username) || '',
       email: (user && user.email) || '',
+      role: (user && user.role) || 'user',
+      displayName: (user && user.displayName) || (user && user.username) || '',
       loginAt: Date.now()
     };
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* 忽略 */ }
     return data;
+  }
+
+  function isAdmin() {
+    var data = get();
+    return !!(data && data.role === 'super_admin');
   }
 
   function logout() {
@@ -59,6 +66,23 @@
   }
 
   /**
+   * 管理后台守卫：未登录 → /login；已登录但非超级管理员 → 回 /uc/。
+   * 用法：在 /console 页面 <head> 同步调用 Auth.requireAdmin()。
+   * 注意：仅前端提示，正式环境必须由服务端会话与角色鉴权。
+   */
+  function requireAdmin() {
+    if (!isLoggedIn()) {
+      window.location.replace(loginUrl());
+      return false;
+    }
+    if (!isAdmin()) {
+      window.location.replace('/uc/?view=profile&tab=detail');
+      return false;
+    }
+    return true;
+  }
+
+  /**
    * 读取 ?redirect= 并返回安全的站内跳转目标（拒绝 //host 等外链），否则用 fallback。
    */
   function safeRedirect(fallback) {
@@ -74,10 +98,12 @@
     KEY: KEY,
     get: get,
     isLoggedIn: isLoggedIn,
+    isAdmin: isAdmin,
     login: login,
     logout: logout,
     loginUrl: loginUrl,
     requireLogin: requireLogin,
+    requireAdmin: requireAdmin,
     safeRedirect: safeRedirect
   };
 })();

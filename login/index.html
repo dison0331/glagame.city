@@ -122,10 +122,19 @@
           if (!p) { show('请输入密码'); password.focus(); return; }
 
           // 统一登录后端（PHP 7.4）尚未接入：演示阶段先写入本地登录标记，
-          // 再跳回 redirect 指向的受保护页面（默认 /uc/）。
+          // 再跳回 redirect 指向的受保护页面。
+          // 演示规则：用户名 admin / administrator 记为超级管理员（可进 /console），其余为普通用户。
           if (window.Auth) {
-            window.Auth.login({ username: u, email: u.indexOf('@') > -1 ? u : '' });
-            window.location.href = window.Auth.safeRedirect('/uc/');
+            var uname = u.toLowerCase();
+            var isAdmin = uname === 'admin' || uname === 'administrator';
+            var role = isAdmin ? 'super_admin' : 'user';
+            window.Auth.login({
+              username: u,
+              email: u.indexOf('@') > -1 ? u : '',
+              role: role,
+              displayName: isAdmin ? '风铃' : u
+            });
+            window.location.href = window.Auth.safeRedirect(isAdmin ? '/console/' : '/uc/');
             return;
           }
           show('登录接口尚未接入后端，敬请期待');
