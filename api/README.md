@@ -18,7 +18,7 @@ php -S 127.0.0.1:8000
 # 浏览器打开 http://127.0.0.1:8000/
 ```
 
-> 注意：`python serve.py` 只能预览静态页面，**不会执行 PHP**，注册/登录会提示无法连接认证服务。
+> 注意：`python demo/serve.py` 只能预览静态页面，**不会执行 PHP**，注册/登录会提示无法连接认证服务。
 > 需要同时保留热重载时，可在另一个端口运行 PHP：`php -S 127.0.0.1:8001 -t .`。
 
 首次访问会自动在 `api/storage/users.sqlite` 创建 `gc_users`、`gc_user_identities` 两张表。

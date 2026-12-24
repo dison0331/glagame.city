@@ -86,4 +86,5 @@ codeagent-memory-export12.md
 /uc/chat.md
 /uc/work.md
 /uc/out.md
-/agent/
+/agent/**
+!/agent/log.md

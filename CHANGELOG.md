@@ -52,3 +52,16 @@
 - 新增 `api/lib/oidc.php` + `/api/oidc/login.php` + `/api/oidc/callback.php`：标准授权码流程、PKCE S256、state/nonce、Discovery、JWKS（RS256）验签、UserInfo sub 一致性校验。
 - 新增 `gc_user_identities` 表：按 `provider + issuer + sub` 关联外部身份，不按用户名 / 邮箱识别身份。
 - `api/config.php` 增加 `oidc` 配置段（默认 `enabled=false`）；`/api/auth/providers.php` 供登录页按需显示「使用 Halo 账号登录」按钮；详细接入步骤见 `api/README.md`。
+
+### 2026-12-25 增量（版本号维持 0.1.0）
+
+**新增**
+
+- 根目录 `run.py`（跨平台开发助手，Python 3.8+ 标准库）：自动识别 Windows / Linux / macOS，菜单提供 1 检查 PHP 环境、2 启动 PHP 服务端、3 启动前端预览（`demo/serve.py`，无后端）、4 查看运行中的服务端、5 终止所有运行中的服务端、6 按 PID 停止指定服务端；选项 2、3 支持自定义端口（默认 8000），PID 记录与日志写入 `demo/run/`（已由 `demo/.gitignore` 忽略）。
+- PHP 环境自动检测脚本 `demo/check-php/`：`check-php.ps1` / `check-php.bat`（Windows PowerShell 5.1+）与 `check-php.sh`（Linux/macOS bash），均支持 JSON 输出；检测 php 是否存在及版本、`php.ini`、必需扩展（按 SQLite/MySQL 驱动判断）、项目文件、`api/storage` 可写性、8000 端口占用。
+- `demo/php-install.md`（PHP 安装与运行指南）、`demo/demo-user.md`（用户账号与登录策略说明，含测试数据备份 / 恢复 / 清理）。
+
+**仓库结构调整**
+
+- `serve.py` 移至 `demo/serve.py`（`ROOT` 改为项目根目录，静态资源与热重载范围不变）。
+- 文档引用同步：`README.md`、`jjwd/rh.md`、`jjwd/jq.md`、`api/README.md`、`CONTRIBUTORS.md`、`demo/*` 中的 `python serve.py` 改为 `python demo/serve.py`（或统一使用 `python run.py`）。

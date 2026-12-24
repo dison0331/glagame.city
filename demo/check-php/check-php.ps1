@@ -19,10 +19,10 @@
     Print a machine-readable JSON report instead of the text report.
 
 .EXAMPLE
-    powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\check-php.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\check-php\check-php.ps1
 
 .EXAMPLE
-    powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\check-php.ps1 -Json
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\check-php\check-php.ps1 -Json
 #>
 [CmdletBinding()]
 param(
@@ -38,7 +38,7 @@ $verRaw   = ''
 $iniPath  = ''
 $driver   = 'sqlite'
 $driverSource = 'default (api/config.php)'
-$root     = Split-Path -Parent $PSScriptRoot
+$root     = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 function Add-Result {
     param(
@@ -191,7 +191,7 @@ foreach ($f in $needed) {
 if ($missingFiles.Count -eq 0) {
     Add-Result 'PASS' 'Project files' ("api/ found under {0}" -f $root)
 } else {
-    Add-Result 'FAIL' 'Project files' ("missing: " + ($missingFiles -join ', ')) 'Run this script from the project demo/ folder (demo/check-php.ps1), not from a copied location.'
+    Add-Result 'FAIL' 'Project files' ("missing: " + ($missingFiles -join ', ')) 'Run this script from the project folder (demo/check-php/check-php.ps1), not from a copied location.'
 }
 
 # ---------- 6. api/storage writability ----------

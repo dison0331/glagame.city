@@ -40,7 +40,7 @@
     "js": "原生 ES5 兼容 JavaScript（无构建、无依赖、无框架，模块以全局对象挂载）",
     "data": "静态 JSON（data/hot.json、data/all.json）",
     "build": "无（无需编译）",
-    "dev_server": "serve.py（Python 3.12，禁用缓存，内置自动热重载，--no-reload 可关）或 python -m http.server",
+    "dev_server": "run.py（跨平台开发助手：检查 PHP / 启动 PHP 服务端 / 前端预览 / 查看与终止服务，支持自定义端口默认 8000）；或 demo/serve.py（Python 3.12，禁用缓存，内置自动热重载，--no-reload 可关）或 python -m http.server",
     "backend_future": "PHP 7.4（兼容宝塔面板）"
   },
 
@@ -66,7 +66,14 @@
     "VERSION": "版本号纯文本",
     "README.md": "使用与开发说明",
     "CHANGELOG.md": "更新日志",
-    "serve.py": "本地预览服务器（带自动热重载）",
+    "run.py": "本地开发助手（跨平台菜单：检查 PHP / 启动 PHP 服务端 / 前端预览 / 查看与终止服务）",
+    "demo/serve.py": "本地预览服务器（带自动热重载，不执行 PHP）",
+    "demo/check-php/check-php.ps1": "Windows PHP 环境检测脚本（PowerShell 5.1+，支持 -Json）",
+    "demo/check-php/check-php.bat": "Windows 双击启动检测脚本",
+    "demo/check-php/check-php.sh": "Linux/macOS PHP 环境检测脚本（bash，支持 --json）",
+    "demo/run/": "run.py 运行状态与日志（srv-<pid>.json、logs/<kind>-<port>.log；已 gitignore）",
+    "demo/php-install.md": "PHP 安装与运行指南",
+    "demo/demo-user.md": "用户账号与登录策略说明",
     "assets/css/style.css": "结构样式（布局/尺寸/动效/排版，颜色用 var）",
     "assets/css/theme-dark.css": "暗色主题变量（兼 :root 兜底）",
     "assets/css/theme-light.css": "亮色主题变量（暖米黄底 + 蓝紫主色）",
@@ -265,7 +272,21 @@
       ]
     },
     {
-      "path": "serve.py",
+      "path": "run.py",
+      "role": "本地开发助手（跨平台 Windows / Linux / macOS；Python 3.8+ 标准库，无第三方依赖）",
+      "menu": {
+        "1": "检查 PHP 环境（Windows 调 demo/check-php/check-php.ps1；Linux/macOS 调 demo/check-php/check-php.sh）",
+        "2": "启动 PHP 服务端（php -S 127.0.0.1:<port> -t <root>，后台运行，端口默认 8000 可自定义，写 PID/日志）",
+        "3": "启动前端预览（python demo/serve.py <port>，无后端，端口默认 8000 可自定义）",
+        "4": "查看运行中的服务端（tracked PID 文件 + 扫描 php -S / serve.py 进程）",
+        "5": "终止所有运行中的服务端（确认后终止；Windows taskkill /T /F，POSIX 进程组 SIGTERM→SIGKILL）",
+        "6": "停止指定服务端（按 PID：列出当前服务端点，输入 PID 确认后单独终止并清理其状态文件）"
+      },
+      "state_dir": "demo/run/（srv-<pid>.json；logs/<kind>-<port>.log；由 demo/.gitignore 的 run/** 忽略）",
+      "notes": "启动前检测 127.0.0.1:port 占用；终止后清理状态文件；仅标准库。"
+    },
+    {
+      "path": "demo/serve.py",
       "role": "本地静态服务器（带自动热重载）",
       "default_port": 8000,
       "endpoints": {
@@ -273,7 +294,7 @@
         "/<任意 html>": "所有 html 响应自动在 </body> 前注入客户端热重载脚本"
       },
       "behavior": "后台线程每 0.5s 轮询 html/css/js/json/图片 mtime，变化即广播刷新；--no-reload 关闭",
-      "notes": "Cache-Control: no-store；仅本地开发用，生产不需要；用法 python serve.py [port] [--no-reload]"
+      "notes": "Cache-Control: no-store；仅本地开发用，生产不需要；ROOT 为项目根目录（demo/ 的上一级）；用法 python demo/serve.py [port] [--no-reload]"
     }
   ],
 
@@ -337,7 +358,7 @@
     "read_order": ["README.md", "jjwd/rh.md", "jjwd/jq.md（本文件）", "api/README.md", "docs/main-index.md"],
     "human_version": "jjwd/rh.md",
     "machine_version": "jjwd/jq.md",
-    "verification": "PHP 后端：php -S 127.0.0.1:8000 后访问 http://127.0.0.1:8000/ 检查注册→自动登录→/uc 显示真实资料→退出→邮箱/用户名/UUID 登录；静态预览仍可用 python serve.py（不执行 PHP）"
+    "verification": "PHP 后端：php -S 127.0.0.1:8000 或 python run.py 菜单 2，后访问 http://127.0.0.1:8000/ 检查注册→自动登录→/uc 显示真实资料→退出→邮箱/用户名/UUID 登录；静态预览用 python demo/serve.py（不执行 PHP）"
   },
 
   "auth_backend": {
@@ -392,7 +413,7 @@
       "console.js": "管理员信息/退出接入真实会话；普通用户访问 /console 自动回 /uc/",
       "公共页面": "index / about / bbc / hot / login / register 均引入 auth.js 同步导航账户区"
     },
-    "local_run": "php -S 127.0.0.1:8000（python serve.py 不执行 PHP，仅静态预览）",
+    "local_run": "run.py（菜单 2 启动 PHP 服务端，菜单 3 启动 demo/serve.py 前端预览，默认端口 8000 可自定义）；或 php -S 127.0.0.1:8000（python demo/serve.py 不执行 PHP，仅静态预览）",
     "known_gaps": [
       "修改电子邮箱需邮件验证码服务，暂未接入（前端明确提示，不做假修改）",
       "评论、站点设置写入、/console 用户管理列表仍为演示/占位",

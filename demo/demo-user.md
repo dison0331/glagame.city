@@ -116,11 +116,14 @@
 ## 八、本地运行与测试路径
 
 > 需要 PHP 7.4+（扩展 `pdo_sqlite` 或 `pdo_mysql`、`curl`、`openssl`、`json`、`mbstring`、`session`）。
-> `python serve.py` 只托管静态页面、**不执行 PHP**，注册/登录会提示无法连接认证服务。
+> `python demo/serve.py` 只托管静态页面、**不执行 PHP**，注册/登录会提示无法连接认证服务。
 
 ```bash
 # 项目根目录启动（静态页面 + PHP 接口）
 php -S 127.0.0.1:8000
+
+# 或者用开发助手（跨平台；菜单 2 启动 PHP 服务端，默认 8000，可自定义端口）
+python run.py
 ```
 
 首次访问自动在 `api/storage/users.sqlite` 建表（`gc_users`、`gc_user_identities`）。
@@ -228,6 +231,6 @@ SET FOREIGN_KEY_CHECKS = 1;
 - **删了 localStorage 为什么还算登录？**
   `site-auth` 只是缓存；真正登录态在 PHP 会话 Cookie，需 `Auth.logout()` 或退出登录。
 - **注册/登录提示无法连接认证服务？**
-  当前用的不是 PHP 服务器（例如 `python serve.py`）；改用 `php -S 127.0.0.1:8000`。
+  当前用的不是 PHP 服务器（例如 `python demo/serve.py`）；改用 `php -S 127.0.0.1:8000`。
 - **修改邮箱 / 游戏改动的数据去哪了？**
   修改邮箱待邮件验证码服务；游戏改动在 `console-draft`（可导出 JSON），均未落库。

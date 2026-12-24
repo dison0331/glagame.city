@@ -30,7 +30,7 @@
 
 - 提交信息建议采用 `type[scope]: 描述` 形式，例如 `feat[console]: 新增管理后台页面及样式`。
 - 类型参考：`feat`（新功能）、`fix`（修复）、`refactor`（重构）、`docs`（文档）、`style`（样式）、`chore`（杂项）。
-- 提交前请先在本地通过 `python serve.py` 预览验证。
+- 提交前请先在本地通过 `python demo/serve.py` 预览验证。
 
 ### 开发约定
 

@@ -23,12 +23,20 @@
 因为页面要用 `fetch` 读 JSON，**直接双击 `index.html` 会失败**（浏览器安全策略拦截 `file://` 的跨文件读取）。必须起一个本地服务器：
 
 ```bash
-python serve.py            # 推荐，默认 http://127.0.0.1:8000（带自动热重载）
+python run.py              # 推荐：跨平台开发助手（Windows / Linux / macOS）
+                           # 菜单：1 检查 PHP 环境 / 2 启动 PHP 服务端（含后端 API）/ 3 前端预览（无后端）
+                           #       4 查看运行中的服务端 / 5 终止所有服务端 / 6 按 PID 停止指定服务端
+                           #       2、3 可自定义端口，默认 8000
+
+# 或直接静态预览（不执行 PHP）
+python demo/serve.py       # 默认 http://127.0.0.1:8000（带自动热重载）
 # 或
 python -m http.server 8000  # 无热重载
 ```
 
-然后浏览器打开 <http://127.0.0.1:8000/>。想要别的端口：`python serve.py 8080`。修改文件保存后浏览器会自动刷新（自动热重载），不想用时加 `--no-reload`。
+然后浏览器打开 <http://127.0.0.1:8000/>。想要别的端口：`python demo/serve.py 8080`（或 `run.py` 菜单 2/3 启动时输入）。修改文件保存后浏览器会自动刷新（自动热重载），不想用时加 `--no-reload`。
+
+> `run.py` 启动的服务在后台运行，PID 记录与日志位于 `demo/run/`（已由 `demo/.gitignore` 忽略）；菜单 4 可查看本助手启动的以及手动启动的 `php -S` / `serve.py`，菜单 5 统一终止，菜单 6 可按 PID 单独停止。
 
 判断成功的标志：主板块有标题和「开始探索」按钮；往下滚能看到「热门游戏」的 6 个卡片；点卡片会放大弹出详情，右上角 X 或按 ESC 关闭；把窗口缩到 768px 以下，右上角出现「☰」伸缩按钮。
 
@@ -48,7 +56,13 @@ console/index.html            管理后台（/console，Halo 风格后台）
 VERSION                       版本号（当前 0.1.0）
 README.md                     使用说明（给人看的简版）
 CHANGELOG.md                  更新日志
-serve.py                      本地预览服务器（Python 3.12，带自动热重载）
+run.py                        本地开发助手（跨平台菜单：1 检查 PHP / 2 PHP 服务端 / 3 前端预览 / 4 查看服务 / 5 终止全部 / 6 按 PID 停止）
+demo/
+  run/                        run.py 运行状态与日志（srv-<pid>.json、logs/，已 gitignore）
+  serve.py                    本地预览服务器（Python 3.12，带自动热重载，不执行 PHP）
+  check-php/                  PHP 环境检测脚本（check-php.ps1 / check-php.bat / check-php.sh）
+  php-install.md              PHP 安装与运行指南
+  demo-user.md                用户账号与登录策略说明
 assets/
   css/style.css               结构样式（布局/尺寸/动效/排版，含 768px 断点）
   css/theme-dark.css          暗色主题变量（兼 :root 兜底）
@@ -161,7 +175,7 @@ jjwd/                         交接文档（就是本目录）
 3. 需要结构化细节时看 `jjwd/jq.md`（字段/模块/事件的机器版清单）；
 4. 要改需求以 `docs/main-index.md` 为准；`docs/idea.md` 是更宏观的构想，`docs/developpage.md` 是部署站需求。
 
-改动完成后自检：起 `python serve.py`，浏览器看控制台无报错 → 热门游戏正常渲染 → 缩放窗口测断点 → 上下滚动测菜单动效 → 点卡片测弹窗开关。
+改动完成后自检：起 `python demo/serve.py`，浏览器看控制台无报错 → 热门游戏正常渲染 → 缩放窗口测断点 → 上下滚动测菜单动效 → 点卡片测弹窗开关。
 
 ---
 
@@ -305,7 +319,7 @@ jjwd/                         交接文档（就是本目录）
 
 ### 管理员与本地运行
 
-- 本地需用 PHP 运行：`php -S 127.0.0.1:8000`（`python serve.py` 只预览静态页，不执行 PHP）。
+- 本地需用 PHP 运行：`php -S 127.0.0.1:8000` 或 `python run.py` 菜单 2（`python demo/serve.py` 只预览静态页，不执行 PHP）。
 - 设置管理员：先注册账号，再执行 `php api/tools/set_role.php <邮箱|用户名|UUID> super_admin`。
 
 ### OIDC 预留（halo-plugin-oidc-server）

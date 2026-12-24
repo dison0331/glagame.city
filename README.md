@@ -20,7 +20,7 @@
 ├── README.md               # 本文件
 ├── CHANGELOG.md            # 更新日志
 ├── CONTRIBUTORS.md         # 贡献者名单与贡献指南
-├── serve.py                # 本地静态预览服务器（Python 3.12，带自动热重载；不执行 PHP）
+├── run.py                  # 本地开发助手（跨平台菜单：检查 PHP / 启动 PHP / 前端预览 / 查看与终止服务）
 ├── api/                    # PHP 7.4 后端（注册 / 登录 / 用户资料 / OIDC 预留）
 │   ├── README.md           # 后端部署与 OIDC 接入说明
 │   ├── config.php          # 数据库 / 会话 / OIDC 配置（可用 config.local.php 覆盖）
@@ -52,6 +52,12 @@
 │   ├── hot.json            # 热门游戏数据
 │   └── all.json            # 全部游戏数据
 ├── docs/                   # 需求文档（main-index.md / idea.md / developpage.md）
+├── demo/                   # 本地开发辅助与说明
+│   ├── serve.py            # 静态预览服务器（Python 3.12，自动热重载，不执行 PHP）
+│   ├── check-php/          # PHP 环境检测脚本（check-php.ps1 / check-php.bat / check-php.sh）
+│   ├── run/                # run.py 运行状态与日志（srv-<pid>.json、logs/，已 gitignore）
+│   ├── php-install.md      # PHP 安装与运行指南
+│   └── demo-user.md        # 用户账号与登录策略说明
 └── jjwd/                   # 交接文档
     ├── jq.md               # 机器交接版（结构化 JSON，供后续 AI/程序读取）
     └── rh.md               # 人话交接版（自然语言说明）
@@ -62,26 +68,32 @@
 > 由于页面通过 `fetch` 读取 JSON，**请用 HTTP 服务访问，不要直接双击打开 `index.html`**（`file://` 下 fetch 会被浏览器拦截）。
 
 ```bash
-# 方式一：PHP 内置服务器（推荐，注册/登录等后端接口需要 PHP 7.4+）
+# 方式一：交互式开发助手（推荐：自动识别 Windows / Linux / macOS）
+python run.py              # 菜单：1 检查 PHP / 2 启动 PHP 服务端 / 3 前端预览 / 4 查看服务 / 5 终止全部 / 6 按 PID 停止指定服务
+                           # 选项 2、3 支持自定义端口，默认 8000
+
+# 方式二：PHP 内置服务器（注册/登录等后端接口需要 PHP 7.4+）
 php -S 127.0.0.1:8000
 
-# 方式二：仅预览静态页面（不执行 PHP，注册/登录会提示无法连接认证服务）
-python serve.py            # 默认 http://127.0.0.1:8000，带自动热重载
+# 方式三：仅预览静态页面（不执行 PHP，注册/登录会提示无法连接认证服务）
+python demo/serve.py       # 默认 http://127.0.0.1:8000，带自动热重载
 
-# 方式三：Python 标准库（无热重载）
+# 方式四：Python 标准库（无热重载）
 python -m http.server 8000
 ```
 **python 建议使用虚拟环境**
 
 浏览器打开 <http://127.0.0.1:8000/> 即可。
 
-**自动热重载**：使用 `serve.py` 时，修改 `html/css/js/json` 或图片等文件并保存后，浏览器会自动刷新，无需手动 F5。关闭热重载：`python serve.py --no-reload`；换端口：`python serve.py 8080`。
+**开发助手 `run.py`**：启动的服务在后台运行，PID 记录与日志位于 `demo/run/`（已由 `demo/.gitignore` 忽略）；菜单 4 查看运行中的 PHP 服务端 / 前端预览（包括手动启动的 `php -S`、`serve.py`），菜单 5 统一终止，菜单 6 按 PID 停止指定服务端。
+
+**自动热重载**：使用 `demo/serve.py` 时，修改 `html/css/js/json` 或图片等文件并保存后，浏览器会自动刷新，无需手动 F5。关闭热重载：`python demo/serve.py --no-reload`；换端口：`python demo/serve.py 8080`。
 
 **PHP 内置服务器**：`php -S` 会自动拒绝 `/api/storage/` 访问（见 `api/.htaccess`），但生产部署需在 Nginx/Apache 中配置拒绝。
 
 **php 7.4+**：主站前端无需 PHP，但注册/登录等后端接口需要 PHP 7.4+（`api/` 目录必须可被 PHP 执行）。
 
-**php 安装**：[php 安装与运行指南](demo/php-install.md)
+**php 安装与检测**：[php 安装与运行指南](demo/php-install.md)；环境检测脚本见 `demo/check-php/`（Windows 双击 `check-php.bat`，Linux/macOS 运行 `bash demo/check-php/check-php.sh`，或直接用 `python run.py` 菜单 1）。
 
 ## 注册 / 登录后端
 

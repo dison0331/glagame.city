@@ -5,11 +5,11 @@
 - 修改 html / css / js / json / 图片等文件后，浏览器自动刷新
 - 仅用于本地开发；生产部署请直接托管静态文件（无需本脚本）
 
-用法:
-    python serve.py                 # 127.0.0.1:8000，开启热重载
-    python serve.py 8080            # 指定端口
-    python serve.py --no-reload     # 关闭热重载
-    python serve.py 8080 --no-reload
+用法（在项目根目录执行）:
+    python demo/serve.py                 # 127.0.0.1:8000，开启热重载
+    python demo/serve.py 8080            # 指定端口
+    python demo/serve.py --no-reload     # 关闭热重载
+    python demo/serve.py 8080 --no-reload
 """
 import os
 import sys
@@ -29,7 +29,7 @@ IGNORE_DIRS = {
     ".git", ".venv", "venv", "node_modules", "__pycache__",
     ".codeartsdoer", ".security", ".idea", ".vscode",
 }
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 项目根目录（demo/ 的上一级）
 RELOAD_ENABLED = True
 
 # 注入到 HTML 的客户端脚本：仅在本机地址下连接 SSE，收到 reload 即刷新

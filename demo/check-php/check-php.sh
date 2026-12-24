@@ -2,8 +2,8 @@
 # PHP environment detector for the project backend (api/).
 #
 # Usage:
-#   bash demo/check-php.sh            # human-readable report
-#   bash demo/check-php.sh --json     # machine-readable JSON report
+#   bash demo/check-php/check-php.sh            # human-readable report
+#   bash demo/check-php/check-php.sh --json     # machine-readable JSON report
 #
 # Checks: php executable, version >= 7.4, loaded php.ini, required extensions
 # (pdo_sqlite or pdo_mysql depending on DB driver, mbstring, openssl, curl,
@@ -40,7 +40,7 @@ add_result() {
 }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 PHP_BIN=""
 PHP_SOURCE=""
@@ -173,7 +173,7 @@ if [ "${#MISSING_FILES[@]}" -eq 0 ]; then
     add_result "PASS" "Project files" "api/ found under $ROOT"
 else
     add_result "FAIL" "Project files" "missing: ${MISSING_FILES[*]}" \
-        "Run this script from the project demo/ folder (demo/check-php.sh), not from a copied location."
+        "Run this script from the project folder (demo/check-php/check-php.sh), not from a copied location."
 fi
 
 # ---------- 6. api/storage writability ----------

@@ -22,24 +22,25 @@
 | `session` | `gc_session` 会话 | 必需（默认内置） | 必需 |
 
 - **不需要**：Composer、Node、Python。后端是纯 PHP + PDO，零第三方依赖。
-- **注意**：`python serve.py` **只预览静态页面，不执行 PHP**。用它访问 `/login`、`/register`、`/uc`、`/console` 时，认证接口会失败。要跑完整功能必须用 PHP 内置服务器或正式 Web 服务器（Nginx/Apache + PHP）。
+- **注意**：`python demo/serve.py` **只预览静态页面，不执行 PHP**。用它访问 `/login`、`/register`、`/uc`、`/console` 时，认证接口会失败。要跑完整功能必须用 PHP 内置服务器或正式 Web 服务器（Nginx/Apache + PHP）。
 
 ---
 
 ## 2. 先检查本机是否已经装了 PHP
 
-> **自动检测（推荐，Windows）**：无需手动逐条敲命令，可直接双击 `demo/check-php.bat`，或在项目根目录执行：
+> **自动检测（推荐，Windows）**：无需手动逐条敲命令，可直接双击 `demo/check-php/check-php.bat`，或在项目根目录执行：
 > ```powershell
-> powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\check-php.ps1
+> powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\check-php\check-php.ps1
 > # 机器可读输出（供其它脚本调用）
-> powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\check-php.ps1 -Json
+> powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\check-php\check-php.ps1 -Json
 > ```
-> Linux（bash）使用同目录的 `demo/check-php.sh`，无需安装任何依赖（只用 bash 与 coreutils）：
+> Linux（bash）使用同目录的 `demo/check-php/check-php.sh`，无需安装任何依赖（只用 bash 与 coreutils）：
 > ```bash
-> bash demo/check-php.sh
-> bash demo/check-php.sh --json
+> bash demo/check-php/check-php.sh
+> bash demo/check-php/check-php.sh --json
 > ```
 > 两个脚本检测项一致、输出结构一致（`status / item / detail / advice`）；退出码 `0` 表示无 FAIL（允许 WARN），`1` 表示存在 FAIL。检测项：PHP 可执行文件是否在 PATH、版本是否 ≥ 7.4、`php.ini` 是否加载、必需扩展（按当前 SQLite/MySQL 驱动判断）、项目文件完整性、`api/storage` 可写性、8000 端口是否被占用。
+> 也可在项目根目录运行 `python run.py`（跨平台开发助手）：菜单 1 检查 PHP、2 启动 PHP 服务端、3 启动前端预览、4 查看服务、5 终止全部、6 按 PID 停止指定服务端（2、3 支持自定义端口，默认 8000；状态与日志在 `demo/run/`）。
 
 打开终端（Windows 用 PowerShell 或 Git Bash，macOS/Linux 用 Terminal）：
 
@@ -149,7 +150,7 @@ php -S 127.0.0.1:8000
 - 浏览器打开 <http://127.0.0.1:8000/> 验证静态首页可访问；
 - 首次访问认证接口会自动在 `api/storage/users.sqlite` 建表（`gc_users`、`gc_user_identities`），无需手工建库；
 - 换端口：`php -S 127.0.0.1:8010`；
-- 同时保留 `python serve.py` 热重载：两个端口并行（静态改动用 Python 预览，接口用 PHP 端口）。
+- 同时保留 `python demo/serve.py` 热重载：两个端口并行（静态改动用 Python 预览，接口用 PHP 端口）。
 
 > 说明：PHP 内置服务器是单进程开发服务器，够本地调试，**不要用于生产**。
 > Windows 下不要用 `php -S 0.0.0.0:8000` 暴露到公网。
@@ -247,7 +248,7 @@ php -S 127.0.0.1:8000
 | 现象 | 原因 / 处理 |
 |---|---|
 | `php` 命令找不到 | PATH 未配置或终端未重开；Windows 检查 `C:\php` 是否在 Path；Laragon 用其终端；macOS 用 `brew` 装的需 `brew link php`（或检查 `/opt/homebrew/bin` 是否在 PATH） |
-| 用 `python serve.py` 打开登录页提示无法连接认证服务 | 正常：Python 预览服务器不执行 PHP。改用 `php -S 127.0.0.1:8000` |
+| 用 `python demo/serve.py` 打开登录页提示无法连接认证服务 | 正常：Python 预览服务器不执行 PHP。改用 `php -S 127.0.0.1:8000` |
 | 注册/登录直接报 500，日志提示 `could not find driver` | 未启用 `pdo_sqlite`（或 `pdo_mysql`）。检查 `php.ini` 并重启服务 |
 | `Class "PDO" not found` | `pdo` 扩展未启用（Windows `extension=pdo`，Linux 装 `php-mysqlnd`/`php-sqlite3`） |
 | `SQLSTATE[HY000] [14] unable to open database file` | `api/storage/` 不可写或不存在。Linux 检查属主/权限；Windows 检查目录不被只读或杀毒软件拦截 |
