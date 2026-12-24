@@ -19,6 +19,7 @@
 ├── VERSION                 # 版本号（三段式 MAJOR.MINOR.PATCH）
 ├── README.md               # 本文件
 ├── CHANGELOG.md            # 更新日志
+├── CONTRIBUTORS.md         # 贡献者名单与贡献指南
 ├── serve.py                # 本地预览服务器（Python 3.12，带自动热重载）
 ├── assets/
 │   ├── css/
