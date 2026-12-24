@@ -848,6 +848,34 @@
   .console-dash-grid { grid-template-columns: 1fr; }
 }
 
+/* 窄桌面：隐藏作者/简介两列，保证操作列可见，避免横向滚动 */
+@media (max-width: 960px) {
+  .console-table { min-width: 0; }
+  .console-table th:nth-child(4),
+  .console-table td:nth-child(4),
+  .console-table th:nth-child(5),
+  .console-table td:nth-child(5) { display: none; }
+  .console-table th,
+  .console-table td { padding: 10px 10px; }
+  .console-cell-title {
+    max-width: 180px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* 低高度视口：压缩侧栏间距，保证底部退出登录可见 */
+@media (max-height: 660px) {
+  .console-sidebar { padding-top: 10px; padding-bottom: 8px; }
+  .console-brand { padding-bottom: 8px; }
+  .console-nav-label { margin: 10px 0 4px; }
+  .console-nav-item { padding: 7px 8px; }
+  .console-admin { padding: 4px 6px 8px; }
+  .console-foot-row { padding: 4px 8px; }
+  .console-foot-link { padding: 7px 8px; }
+}
+
 @media (max-width: 767px) {
   .console-layout { grid-template-columns: 1fr; }
 
