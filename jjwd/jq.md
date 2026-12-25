@@ -79,7 +79,7 @@
     "assets/css/theme-dark.css": "暗色主题变量（兼 :root 兜底）",
     "assets/css/theme-light.css": "亮色主题变量（暖米黄底 + 蓝紫主色）",
     "assets/css/uc.css": "用户后台 /uc 页面级样式（左侧栏 + 顶栏 + 标签页 + 弹窗，断点 768px）",
-    "assets/css/console.css": "管理后台 /console 页面级样式（侧栏 + 统计卡 + 表格 + 开关 + 弹窗，断点 768px）",
+    "assets/css/console.css": "管理后台 /console 页面级样式（侧栏 + 统计卡 + 表格 + 用户管理表头/徽章 + 开关 + 弹窗，断点 960/768px）",
     "assets/js/auth.js": "登录态（PHP 服务端会话 + localStorage['site-auth'] 首屏缓存）与页面守卫（window.Auth：get/isLoggedIn/isAdmin/isAdminUser/ready/refresh/fetchMe/login/register/logout/updateProfile/changePassword/providers/loginUrl/homeFor/redirectTarget/handleUnauthorized/requireLogin/requireAdmin/safeRedirect）",
     "assets/js/config.js": "站点配置（唯一配置入口）",
     "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
@@ -87,7 +87,7 @@
     "assets/js/theme.js": "主题切换模块（light/dark/system，写 html[data-theme]）",
     "assets/js/main.js": "入口编排（IIFE，DOMContentLoaded 启动）",
     "assets/js/uc.js": "用户后台 /uc 交互（标签页/抽屉/主题/编辑弹窗/表单校验/轻提示）",
-    "assets/js/console.js": "管理后台 /console 交互（视图路由/数据层+localStorage 草稿/游戏与热门管理/弹窗/主题/抽屉）",
+    "assets/js/console.js": "管理后台 /console 交互（视图路由/数据层+localStorage 草稿/游戏与热门管理/用户管理（管理员接口）/总览统计/弹窗/主题/抽屉）",
     "assets/img/placeholder.svg": "封面占位图",
     "data/hot.json": "热门游戏数据数组",
     "data/all.json": "全部游戏数据数组",
@@ -245,19 +245,20 @@
         "sidebar": "#consoleSidebar（品牌 + 导航：总览 / 内容：游戏管理、热门推荐 / 互动：评论审核、用户管理 / 系统：站点设置；底部管理员卡 #adminName/#adminHandle、外观 .console-theme-btn、返回主站、#consoleLogout）",
         "topbar": ".console-topbar > #consoleTitle + .console-topbar-note",
         "views": ".console-view[data-view-panel=dashboard|games|hot|comments|users|settings]",
-        "dashboard": "#statGames / #statHot / #statUsers / #statComments / #consoleRecentGames",
+        "dashboard": "#statGames / #statHot / #statUsers（#statUsersSub） / #statComments / #consoleRecentGames",
+        "users": "#usersSearch / .console-chip[data-user-filter=all|admin|user|disabled] / #usersCount / #usersRefreshBtn / #usersTableBody / #usersPageInfo / #usersPrev / #usersNext",
         "games": "#gamesSearch / .console-chip[data-filter=all|hot|cool] / #gamesCount / #gamesExportBtn / #gamesResetBtn / #gamesAddBtn / #gamesBatch（#batchHot/#batchCool/#batchDelete）/ #gamesSelectAll / #gamesTableBody / #gamesPageInfo / #gamesPrev / #gamesNext",
         "hot": "#hotCount / #hotList（[data-hot-up] / [data-hot-down] / [data-hot-rm]）",
         "settings": "#cfgTitle / #cfgSubtitle / #cfgHotData / #cfgAllData / #cfgVersion",
         "modals": "#gameModal（#gameForm：gameName / gameAuthor / gameImg + #gameImgPreview / gameDesc / gameLink / #gameFormMsg）/ #confirmModal（#confirmTitle/#confirmText/#confirmOk）/ #exportModal（#exportAll / #exportHot / [data-copy]）"
       },
-      "responsive": "< 768px 侧边栏转抽屉（#consoleMenuBtn + #consoleScrim）",
-      "notes": "配色全部走主题变量；全部游戏/热门数量来自 data/*.json；注册用户与待审评论统计显示「–」并标注待接口（已移除写死的演示值）；用户管理已改为空态占位（无后端管理员用户接口）。"
+      "responsive": "< 768px 侧边栏转抽屉（#consoleMenuBtn + #consoleScrim）；≤960px 游戏表隐藏作者/简介列、用户表隐藏邮箱/注册时间/最近登录列",
+      "notes": "配色全部走主题变量；全部游戏/热门数量来自 data/*.json；注册用户统计来自 /api/admin/stats.php（gc_users 总数）；待审评论仍显示「–」并标注待评论接口；用户管理已接入 /api/admin/users.php 与 /api/admin/user.php（搜索/筛选/分页/角色/启用禁用）。"
     },
     {
       "path": "assets/css/console.css",
       "role": "管理后台 /console 页面级样式",
-      "sections": ["console-layout 220px 侧栏 + 主区", "console-sidebar / console-nav / console-side-foot / console-theme-btn", "console-topbar / console-content / console-view", "console-stats / console-dash-grid", "console-toolbar / console-search / console-chips / console-batch", "console-table / console-switch / console-pagination", "console-hot-item", "console-placeholder / console-desc-list", "console-modal / console-toast", "@media max-width:1080px / 767px"],
+      "sections": ["console-layout 220px 侧栏 + 主区", "console-sidebar / console-nav / console-side-foot / console-theme-btn", "console-topbar / console-content / console-view", "console-stats / console-dash-grid", "console-toolbar / console-search / console-chips / console-batch", "console-table / console-switch / console-pagination", "console-users-table（用户头像/角色与状态徽章/行内操作）", "console-hot-item", "console-placeholder / console-desc-list", "console-modal / console-toast", "@media max-width:1080px / 960px / 767px"],
       "notes": "颜色全部走主题变量；亮色沿用米黄底 + 蓝紫强调。"
     },
     {
@@ -267,6 +268,8 @@
       "storage_shape": {"all": "Game[]（草稿的全部游戏）", "hot": "Game[]（草稿的热门游戏，顺序即展示顺序）"},
       "data_source": "fetch data/all.json、data/hot.json（基于 SITE_CONFIG.allDataUrl / hotDataUrl）；存在草稿时优先使用草稿；Game 字段固定 name/img/author/desc/link 字符串",
       "behavior": [
+        "adminApi(path, opts) / handleAdminError(err): 管理接口 fetch（credentials same-origin、JSON 响应 { ok, ... }）；401 调 Auth.handleUnauthorized 跳登录，403/404 toast 提示",
+        "loadStats: GET /api/admin/stats.php → statsState（users 真实总数、commentsReady/pendingComments）；renderDashboard 显示 #statUsers 与 #statUsersSub（统计加载失败时显示『统计加载失败』）；未接入评论时 #statComments 保持「–」",
         "initAdminInfo: 从 Auth.get() / Auth.ready() 写入 #adminName / #adminHandle",
         "initTheme: 读写 site-theme，prefers-color-scheme 变化时若为 system 实时应用",
         "initDrawer / initLogout: 抽屉开关；退出调用 Auth.logout()，成功（含 401）跳 /login，失败 toast 提示不跳转",
@@ -276,7 +279,10 @@
         "initGameForm: 新增与编辑校验（名称必填且唯一、作者/简介/链接必填、link 以 http(s):// 或 / 开头、img 留空用占位图），图片实时预览，Ctrl+Enter 提交，Esc 关闭",
         "initHotEvents: 热门上移/下移/移除（确认弹窗）",
         "initExport: 弹窗展示 all/hot JSON 并支持复制（clipboard + 降级 execCommand）",
-        "renderDashboard / renderGames / renderHot / renderSettings: 渲染总览（#statUsers / #statComments 固定「–」待后端接口）、表格（每页 8 条）、热门列表、站点设置只读信息"
+        "loadUsers/renderUsers/buildUserRow: GET /api/admin/users.php（q/role/status/page/pageSize=10）；表格渲染用户/邮箱与 UUID/角色/状态/注册时间/最近登录/操作；空态与加载失败提示；当前登录账号显示『当前账号』不可操作",
+        "initUsersEvents: 搜索防抖 250ms、筛选 chips（全部/管理员/普通用户/已禁用）、刷新、上一页/下一页、操作按钮二次确认（设为/取消管理员、禁用/启用）",
+        "updateUser: POST /api/admin/user.php { id, role?/status? } → 更新行、toast『用户信息已更新』、loadStats 并按当前筛选重拉列表；错误 toast（401 跳登录）",
+        "renderDashboard / renderGames / renderHot / renderSettings: 渲染总览（#statUsers 来自 statsState，评论未接入保持「–」）、表格（每页 8 条）、热门列表、站点设置只读信息"
       ]
     },
     {
@@ -403,7 +409,10 @@
       "POST /api/auth/password.php": "{ oldPassword, newPassword, newPassword2 }（需登录）",
       "GET /api/auth/providers.php": "{ oidc: { enabled, name, loginUrl } }",
       "GET /api/oidc/login.php": "发起 Halo OIDC 授权（state/nonce/PKCE S256；?redirect= 站内路径）",
-      "GET /api/oidc/callback.php": "OIDC 回调：换令牌 → JWKS RS256 验签 → iss/aud/exp/nonce → UserInfo(sub 一致) → 关联/创建用户 → 建立会话"
+      "GET /api/oidc/callback.php": "OIDC 回调：换令牌 → JWKS RS256 验签 → iss/aud/exp/nonce → UserInfo(sub 一致) → 关联/创建用户 → 建立会话",
+      "GET /api/admin/users.php": "管理员用户列表：q / role(admin|user) / status(active|disabled) / page / pageSize(≤50) → { items, total, page, pageSize, pages }（需管理员，否则 403）",
+      "POST /api/admin/user.php": "管理员修改用户 { id, role?(user|super_admin), status?(active|disabled) }；防自降自禁、至少保留一个可用管理员（需管理员 + 同源）",
+      "GET /api/admin/stats.php": "管理员总览统计 { stats: { games, hot, users, pendingComments, commentsReady } }（评论未接入时 commentsReady=false）"
     },
     "security": [
       "password_hash() / password_verify()，password_needs_rehash 自动升级",
@@ -413,18 +422,18 @@
       "前端 localStorage['site-auth'] 仅首屏缓存，不作鉴权依据",
       "OIDC：state/nonce 一次性校验（600s）+ PKCE S256 + ID Token RS256/JWKS 验签 + UserInfo sub 一致性"
     ],
-    "admin_bootstrap": "php api/tools/set_role.php <邮箱|用户名|UUID> super_admin（register 默认角色 user）",
+    "admin_bootstrap": "php api/tools/set_role.php <邮箱|用户名|UUID> super_admin（register 默认角色 user）；/console 用户管理可设置角色 / 启用禁用（不可自降自禁，至少保留一个可用管理员）",
     "frontend": {
       "assets/js/auth.js": "window.Auth：get / setUser / clearCache / isLoggedIn / isAdmin / isAdminUser / ready / refresh / fetchMe / login(account,password) / register(payload) / logout（成功或 401 清缓存返回 true，其他失败保留登录态返回 false） / updateProfile / changePassword / providers / loginUrl / homeFor / redirectTarget / handleUnauthorized / requireLogin / requireAdmin / safeRedirect；异步守卫给 html 加 .auth-pending 隐藏页面；自动填充公共页面 #account",
       "login/index.html": "表单 POST /api/auth/login.php；成功后 Auth.redirectTarget(Auth.homeFor(user))（优先 ?redirect= 经 safeRedirect 校验）；已登录访问自动跳转；登录↔注册互链保留 redirect；OIDC 启用时显示「使用 Halo 账号登录」",
       "register/index.html": "昵称（可重复）字段；POST /api/auth/register.php；成功自动登录并按 redirectTarget / 角色跳转；已登录访问自动跳转；登录↔注册互链保留 redirect",
       "uc/index.html + uc.js": "真实用户资料（含 UUID 行、角色、注册时间）；资料/改密真实保存，401 统一跳登录；管理中心仅管理员可见；修改邮箱提示暂未开放；退出调用接口并处理失败",
-      "console.js": "管理员信息/退出接入真实会话；普通用户访问 /console 自动回 /uc/；总览用户/评论统计与用户管理不再展示演示数据（空态/待接口）",
+      "console.js": "管理员信息/退出接入真实会话；普通用户访问 /console 自动回 /uc/；总览注册用户接入 /api/admin/stats.php 真实总数（评论仍占位）；用户管理接入 /api/admin/users.php 与 /api/admin/user.php（搜索/筛选/分页/角色/启用禁用/自保护/二次确认）",
       "公共页面": "index / about / bbc / hot / login / register 均引入 auth.js 同步导航账户区"
     },
     "local_run": "run.py（菜单 2 启动 PHP 服务端，菜单 3 启动 demo/serve.py 前端预览，默认端口 8000 可自定义）；或 php -S 127.0.0.1:8000（python demo/serve.py 不执行 PHP，仅静态预览）",
     "known_gaps": [
-      "无后端接口的功能统一登记在 ooi.md：修改电子邮箱（邮件验证码服务）、消息中心、通知配置、身份认证、登录设备、头像/背景、/console 用户管理与统计、游戏/热门持久化、评论审核、站点设置保存、论坛等",
+      "无后端接口的功能统一登记在 ooi.md：修改电子邮箱（邮件验证码服务）、消息中心、通知配置、身份认证、登录设备、头像/背景、待审评论统计与评论审核、游戏/热门持久化、站点设置保存、论坛等；/console 用户管理与注册用户统计已完成",
       "/hot 全部游戏页、/about、导航搜索、主题收敛与无障碍为纯前端待办（见 agent/plan.md M2/M3）"
     ]
   },

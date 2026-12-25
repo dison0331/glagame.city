@@ -9,13 +9,14 @@
 
 ## 0. 当前后端已完成的边界
 
-`api/` 目前只覆盖**认证域**：
+`api/` 目前覆盖**认证域 + 管理员用户管理与基础统计**：
 
-- 接口：`/api/auth/register.php`、`login.php`、`logout.php`、`me.php`、`profile.php`、`password.php`、`providers.php`；OIDC 预留 `/api/oidc/login.php`、`/api/oidc/callback.php`；CLI `api/tools/set_role.php`。
+- 认证接口：`/api/auth/register.php`、`login.php`、`logout.php`、`me.php`、`profile.php`、`password.php`、`providers.php`；OIDC 预留 `/api/oidc/login.php`、`/api/oidc/callback.php`；CLI `api/tools/set_role.php`。
+- 管理员接口：`GET /api/admin/users.php`（用户列表：搜索 / 角色与状态筛选 / 分页）、`POST /api/admin/user.php`（修改角色 / 启用禁用，防自降自禁、至少保留一个可用管理员）、`GET /api/admin/stats.php`（游戏 / 热门 / 注册用户 / 待审评论占位）。均要求管理员（`role` 为 `super_admin` 或兼容的 `admin`）。
 - 数据表：`gc_users`、`gc_user_identities`。
-- 前端已与上述能力接轨：注册 / 登录 / 退出 / 会话守卫 / 资料修改 / 密码修改 / 管理员角色守卫 / 公共导航账户区 / 登录页 OIDC 按钮显隐。
+- 前端已与上述能力接轨：注册 / 登录 / 退出 / 会话守卫 / 资料修改 / 密码修改 / 管理员角色守卫 / 公共导航账户区 / 登录页 OIDC 按钮显隐；`/console` 总览注册用户统计与用户管理（搜索、筛选、分页、角色修改、启用 / 禁用）已接入真实接口。
 
-**以下均为当前后端没有的能力**（按模块分组，优先级参考 `agent/review.md` 建议：管理员用户/统计 → 游戏/热门持久化 → 消息 → 邮件改绑 → 其他）。
+**以下均为当前后端没有的能力**（按模块分组，优先级参考 `agent/review.md` 建议：游戏/热门持久化 → 消息 → 邮件改绑 → 其他）。
 
 ---
 
@@ -38,8 +39,8 @@
 
 | 功能 | 前端现状 | 缺少的后端能力 | 建议接口 / 契约（供后端参考） | 优先级 |
 |---|---|---|---|---|
-| 总览 · 注册用户 / 待审评论统计 | 全部游戏 / 热门数量来自 `data/all.json`、`data/hot.json`；注册用户、待审评论显示「–」并标注「待用户统计接口 / 待评论接口」（已移除写死的演示值） | 管理员统计接口 | `GET /api/admin/stats.php` → `{ ok, stats: { games, hot, users, pendingComments } }` | P0 |
-| 用户管理 | 已移除静态演示行，改为空态占位：「用户列表、角色与账号状态管理需要后端管理员接口支持」；接口接入前提权请用 `php api/tools/set_role.php <账号> super_admin` | 管理员用户列表（搜索/分页）、角色修改、禁用/启用；服务端管理员鉴权 | `GET /api/admin/users.php?q=&page=&pageSize=` → `{ ok, items: [{ id, uuid, username, email, displayName, role, status, createdAt, lastLoginAt }], total }`；`POST /api/admin/user.php { id, role?, status? }`；禁止自降/自禁，仅 `super_admin` | P0 |
+| 总览 · 注册用户 / 待审评论统计 | 全部游戏 / 热门数量来自 `data/all.json`、`data/hot.json`；注册用户已由 `GET /api/admin/stats.php` 返回真实总数（`gc_users` 表）；待审评论仍显示「–」并标注「待评论接口」（`commentsReady=false`） | 仅缺评论存储与待审评论统计 | `GET /api/admin/stats.php` 已实现 → `{ ok, stats: { games, hot, users, pendingComments, commentsReady } }`；评论接入后把 `commentsReady` 置 `true` 并返回真实 `pendingComments` | P1（用户统计已完成） |
+| 用户管理 | 已接入真实接口：列表（搜索用户名/昵称/邮箱/UUID、筛选全部/管理员/普通用户/已禁用、每页 10 条分页）、角色切换（设为管理员/取消管理员）、禁用/启用（二次确认）；当前登录账号显示「当前账号」不可操作；401 统一跳登录，其余错误以 toast 提示 | 核心用户管理已完成（列表/搜索/分页/角色/状态/防自降自禁/至少保留一个管理员）；可选后续：用户详情、强制下线、重置密码、查看 OIDC 绑定 | 已实现 `GET /api/admin/users.php?q=&role=&status=&page=&pageSize=`；`POST /api/admin/user.php { id, role?, status? }`；可选后续：`POST /api/admin/user/reset-password.php`、`GET /api/admin/user.php?id=` | P0（已完成） |
 | 游戏管理 | 读取 `data/all.json` + `data/hot.json`；新增/编辑/删除/热门开关写入浏览器 `localStorage['console-draft']`，可导出 JSON / 重置演示；不改服务器文件 | 游戏数据持久化（写数据库或受控写入 `data/*.json`）、并发/备份、管理员鉴权 | `GET/POST/PUT/DELETE /api/admin/games.php`（字段仍为 `name/img/author/desc/link` 五项字符串）；或由产品确认「导出 JSON 后人工替换」为最终流程 | P1 |
 | 热门推荐 | 上移 / 下移 / 移除热门仅改本地草稿，导出 `hot.json` | 热门顺序持久化 | `PUT /api/admin/hot.php { names: ["…"] }`（需校验全部存在于 `all.json` 且不重复） | P1 |
 | 评论审核 | 空态占位：「评论功能将由自建 PHP 后端提供」 | 评论存储、审核（通过/驳回/删除/回复）与列表筛选 | `GET /api/admin/comments.php?status=pending|approved|rejected&page=`；`POST /api/admin/comment.php { id, action }` | P1 |
@@ -74,7 +75,7 @@
 ## 五、后端接口通用约定（建议）
 
 - 响应：成功 `{ "ok": true, ... }`；失败 `{ "ok": false, "code": "...", "message": "..." }`；HTTP 状态语义与现有一致（400 参数 / 401 未登录 / 403 无权限 / 404 / 409 冲突 / 500）。
-- 鉴权：所有写接口必须校验会话与角色（管理员接口要求 `role === 'super_admin'`）；沿用 `gc_require_same_origin()`；前端守卫不作为权限依据。
+- 鉴权：所有写接口必须校验会话与角色（管理员接口要求 `role` 为 `super_admin` 或兼容的 `admin`，当前管理接口已统一由 `gc_require_admin()` 校验）；沿用 `gc_require_same_origin()`；前端守卫不作为权限依据。
 - 防滥用：验证码 / 登录类接口限流；上传限制 MIME、体积、文件名随机化，存储目录禁止脚本执行。
 - 前端渲染：动态内容一律 `textContent`；`link` / `img` URL 仅允许 `http(s)://` 或站内相对路径；`?q=` 回填用 `.value`（已在 `agent/review.md` 列为硬性要求）。
 - 数据契约：游戏记录仍保持 `name / img / author / desc / link` 五个字符串字段；新增字段需先更新 `docs/` 与本文件。
@@ -84,3 +85,4 @@
 ## 六、变更记录
 
 - **2026-12-26**：创建本文件；同日完成「现有认证后端 ↔ 前端」收口（登录/注册 redirect 保留与已登录跳转、退出失败处理、401 统一跳转、`/uc` 管理员入口按角色显示、`/console` 移除演示用户与写死用户数），除此之外的能力均在本文件登记。
+- **2026-12-26（用户管理）**：新增 `api/lib/admin.php`、`api/admin/users.php`、`api/admin/user.php`、`api/admin/stats.php`；`/console` 用户管理从空态占位改为真实列表（搜索/筛选/分页/角色/启用禁用），总览注册用户显示真实数（待审评论仍占位）；同步 `api/README.md`、`README.md`、`CHANGELOG.md`、`jjwd/rh.md`、`jjwd/jq.md`。

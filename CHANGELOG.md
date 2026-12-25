@@ -76,3 +76,23 @@
 - `assets/js/console.js`、`console/index.html`：移除 `DEMO_USERS_COUNT` 与静态演示用户行；总览注册用户 / 待审评论改为「–」+「待用户统计接口 / 待评论接口」，用户管理改为空态占位；退出登录按成功 / 失败分别处理；管理员名兜底改为「管理员」。
 - 新增根目录 `ooi.md`：登记所有**后端尚未提供接口**的能力（修改邮箱、消息中心、通知配置、身份认证、登录设备、头像/背景、`/console` 用户管理与统计、游戏/热门持久化、评论审核、站点设置保存、论坛等）及前端现状、建议接口契约与优先级；同时列出不依赖后端的纯前端待办（`/hot`、`/about`、导航搜索、主题收敛、无障碍）。
 - 同步文档：`jjwd/rh.md`、`jjwd/jq.md`（修正旧「演示登录 / 静态示例」描述）、`README.md`、`agent/plan.md`（状态更新）、`agent/log.md`（实施记录）。
+
+### 2026-12-26 增量（用户管理后端与后台接入，版本号维持 0.1.0）
+
+**新增后端（`api/admin/` + `api/lib/admin.php`）**
+
+- `GET /api/admin/users.php`：管理员用户列表；支持 `q`（用户名 / 昵称 / 邮箱 / UUID 模糊搜索，LIKE 通配符已转义）、`role`（`admin` / `user`）、`status`（`active` / `disabled`）、`page` / `pageSize`（≤50）；返回 `{ items, total, page, pageSize, pages }`，字段与 `gc_public_user` 一致。
+- `POST /api/admin/user.php`：管理员修改用户 `{ id, role?, status? }`（`role`: `user` / `super_admin`；`status`: `active` / `disabled`）；校验目标存在、角色/状态白名单；不能降级或禁用当前登录管理员；系统至少保留一个可用管理员。
+- `GET /api/admin/stats.php`：管理员总览统计 `{ games, hot, users, pendingComments, commentsReady }`；`users` 取 `gc_users` 总数，`games`/`hot` 读取 `data/*.json`，评论未接入时 `pendingComments=0` 且 `commentsReady=false`。
+- 权限：新增 `gc_require_admin()`（登录且 `role` 为 `super_admin` 或兼容 `admin`，否则 403）；写操作沿用同源校验；禁用用户后其已有会话在下一次请求校验时自动失效。
+
+**前端 `/console` 接入**
+
+- 用户管理视图由空态占位改为真实表格：用户（头像 + 显示名称 + `@用户名`）、邮箱 / UUID、角色徽章、状态徽章（正常 / 已禁用）、注册时间、最近登录、操作（设为管理员 / 取消管理员、禁用 / 启用）；支持搜索（250ms 防抖）、筛选全部 / 管理员 / 普通用户 / 已禁用、每页 10 条分页与刷新。
+- 操作前二次确认；当前登录账号显示「当前账号」并禁止操作（后端同样校验）；成功后更新列表并按当前筛选重新拉取；401 统一跳登录，403/404/409/400 以 toast 提示。
+- 总览「注册用户」接入 `/api/admin/stats.php` 显示真实总数（副标题 `gc_users 表`）；评论未接入，待审评论保持「– / 待评论接口」。
+- 新增用户管理样式（头像、角色/状态徽章、行内操作），窄屏 960px 下对用户表格隐藏邮箱/时间辅助列、对游戏表格隐藏作者/简介列，避免横向滚动。
+
+**文档同步**
+
+- 更新 `ooi.md`（标记用户管理与注册用户统计已完成，评论统计仍待接口；变更记录追加）、`api/README.md`（管理员接口表与保护规则）、`README.md`、`jjwd/rh.md`、`jjwd/jq.md`。

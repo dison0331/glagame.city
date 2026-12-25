@@ -320,6 +320,8 @@
   white-space: nowrap;
 }
 .console-tag-accent { color: var(--accent); background: var(--theme-active-bg); }
+.console-tag-ok { color: var(--success); background: var(--icon-bg); }
+.console-tag-danger { color: var(--danger); background: var(--icon-bg); }
 
 .console-note {
   margin: 14px 2px 0;
@@ -556,6 +558,46 @@
 .console-th-check { width: 40px; }
 .console-th-hot { width: 70px; }
 .console-th-actions { width: 118px; }
+.console-th-user-actions { width: 176px; }
+
+/* ---------------- 用户管理 ---------------- */
+.console-users-table { min-width: 920px; }
+.console-user-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.console-user-avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--btn-primary-color);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+.console-user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+.console-cell-sub.console-cell-truncate {
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.console-user-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.console-user-actions .console-link-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 
 .console-check {
   width: 15px;
@@ -848,13 +890,19 @@
   .console-dash-grid { grid-template-columns: 1fr; }
 }
 
-/* 窄桌面：隐藏作者/简介两列，保证操作列可见，避免横向滚动 */
+/* 窄桌面：隐藏游戏表格的作者/简介列与用户表格的辅助列，保证操作列可见，避免横向滚动 */
 @media (max-width: 960px) {
   .console-table { min-width: 0; }
-  .console-table th:nth-child(4),
-  .console-table td:nth-child(4),
-  .console-table th:nth-child(5),
-  .console-table td:nth-child(5) { display: none; }
+  .console-games-table th:nth-child(4),
+  .console-games-table td:nth-child(4),
+  .console-games-table th:nth-child(5),
+  .console-games-table td:nth-child(5) { display: none; }
+  .console-users-table th:nth-child(2),
+  .console-users-table td:nth-child(2),
+  .console-users-table th:nth-child(5),
+  .console-users-table td:nth-child(5),
+  .console-users-table th:nth-child(6),
+  .console-users-table td:nth-child(6) { display: none; }
   .console-table th,
   .console-table td { padding: 10px 10px; }
   .console-cell-title {

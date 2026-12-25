@@ -85,6 +85,8 @@ php api/tools/set_role.php <邮箱|用户名|UUID> super_admin
 # 例：php api/tools/set_role.php admin@example.com super_admin
 ```
 
+提升后即可进入 `/console`，并在「用户管理」中调整其他用户的角色与启用 / 禁用状态（不能降级或禁用当前登录账号，系统至少保留一个可用管理员）。
+
 ## 5. 接口一览
 
 统一返回 JSON：成功 `{ "ok": true, ... }`；失败 `{ "ok": false, "code": "...", "message": "..." }`。
@@ -98,6 +100,16 @@ php api/tools/set_role.php <邮箱|用户名|UUID> super_admin
 | `/api/auth/profile.php` | POST | 修改资料 `{ displayName, description }`（需登录） |
 | `/api/auth/password.php` | POST | 修改密码 `{ oldPassword, newPassword, newPassword2 }`（需登录） |
 | `/api/auth/providers.php` | GET | 探测第三方登录方式（是否启用 Halo OIDC） |
+| `/api/admin/users.php` | GET | 管理员：用户列表，支持 `q`（用户名/昵称/邮箱/UUID）、`role`（`admin`/`user`）、`status`（`active`/`disabled`）、`page`、`pageSize`（≤50） |
+| `/api/admin/user.php` | POST | 管理员：修改用户 `{ id, role?, status? }`；`role` 可为 `user`/`super_admin`，`status` 可为 `active`/`disabled` |
+| `/api/admin/stats.php` | GET | 管理员：总览统计 `{ stats: { games, hot, users, pendingComments, commentsReady } }`（评论未接入时 `commentsReady=false`） |
+
+管理员接口说明：
+
+- 需登录且 `role` 为 `super_admin`（兼容 `admin`），否则 `403 forbidden`；未登录 `401`。
+- 保护规则：不能修改当前登录账号的管理员角色 / 禁用自己；系统至少保留一个可用的管理员账号。
+- 禁用用户后，其已有会话会在下一次请求校验时失效（`gc_current_user()` 每次都会检查 `status`）。
+- 前端 `/console` 的用户管理页与总览「注册用户」统计即调用上述接口。
 
 会话说明：
 

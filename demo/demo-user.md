@@ -9,7 +9,7 @@
 
 ## 一、一句话概括
 
-真实登录态由 **PHP 服务端会话**决定；浏览器 `localStorage['site-auth']` 仅作首屏渲染缓存，不再作为鉴权依据。账号支持 **邮箱 / 用户名 / UUID** 登录，角色存于数据库 `gc_users.role`，管理员通过命令行脚本设置，不再有「用户名 admin 自动成为管理员」的规则。
+真实登录态由 **PHP 服务端会话**决定；浏览器 `localStorage['site-auth']` 仅作首屏渲染缓存，不再作为鉴权依据。账号支持 **邮箱 / 用户名 / UUID** 登录，角色存于数据库 `gc_users.role`，管理员通过命令行脚本设置（或在 `/console` 用户管理中调整），不再有「用户名 admin 自动成为管理员」的规则。
 
 ---
 
@@ -108,7 +108,8 @@
 | `/uc` 消息中心 | 前端空数据（`MSG_DATA = []`），待后端消息接口 |
 | `/console` 侧栏管理员信息、退出登录、路由守卫 | 真实会话（`/api/auth/me.php`、`/logout.php`） |
 | `/console` 游戏管理 / 热门推荐 | 读取 `data/all.json` + `data/hot.json`，改动仅写 `localStorage['console-draft']`，可导出 JSON / 重置演示；**未落库** |
-| `/console` 用户管理 | 静态演示行（1 条），未接 `/api` 用户列表 |
+| `/console` 总览注册用户统计 | 真实接口 `/api/admin/stats.php`（`gc_users` 总数）；待审评论仍占位 |
+| `/console` 用户管理 | 真实接口 `/api/admin/users.php`（搜索/筛选/分页）与 `/api/admin/user.php`（角色/启用禁用）；防自降自禁、至少保留一个可用管理员 |
 | `/console` 评论审核 / 站点设置 | 占位空态 / 只读展示 `SITE_CONFIG` |
 
 ---

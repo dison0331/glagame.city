@@ -6,6 +6,8 @@
  *  - 游戏管理（读取 data/all.json + data/hot.json，本地草稿 localStorage['console-draft']，
  *    搜索 / 筛选 / 分页 / 选择批量 / 新增 / 编辑 / 删除 / 热门开关 / 导出 JSON / 重置演示）
  *  - 热门推荐（排序上移下移、移除热门）
+ *  - 用户管理（/api/admin/users.php 列表搜索筛选分页、角色与账号状态修改）
+ *  - 总览统计（/api/admin/stats.php 注册用户数；评论未接入保持占位）
  *  - 主题切换（读写 site-theme）、外观三态与系统跟随
  *  - 移动端抽屉、退出登录
  */
@@ -32,6 +34,54 @@
   function setText(sel, v) {
     var node = $(sel);
     if (node) node.textContent = v;
+  }
+
+  /* ---------- 管理接口请求（/api/admin/*.php） ---------- */
+  function adminApi(path, opts) {
+    opts = opts || {};
+    var headers = { 'Accept': 'application/json' };
+    var init = {
+      method: opts.method || 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: headers
+    };
+    if (opts.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(opts.body);
+    }
+    return fetch(path, init).catch(function () {
+      var e = new Error('无法连接管理服务，请确认已通过 PHP 运行本站');
+      throw e;
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+        if (!res.ok || !data || data.ok === false) {
+          var msg = (data && data.message) ? data.message : ('请求失败（HTTP ' + res.status + '）');
+          var err = new Error(msg);
+          err.status = res.status;
+          err.code = data && data.code;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  function handleAdminError(err, fallback) {
+    if (window.Auth && window.Auth.handleUnauthorized && window.Auth.handleUnauthorized(err)) {
+      return true;
+    }
+    if (err && Number(err.status) === 403) {
+      toast(err.message || '无权限执行此操作');
+      return true;
+    }
+    if (err && Number(err.status) === 404) {
+      toast(err.message || '资源不存在');
+      return true;
+    }
+    return false;
   }
 
   /* ---------- 轻提示 ---------- */
@@ -368,6 +418,7 @@
     if (!(opts && opts.silent)) {
       try { window.history.pushState({ view: view }, '', consoleUrl(view)); } catch (e) { /* 忽略 */ }
     }
+    if (view === 'users') loadUsers();
     if (store.loaded) {
       if (view === 'games') renderGames();
       else if (view === 'hot') renderHot();
@@ -509,12 +560,45 @@
     return img;
   }
 
+  var statsState = {
+    users: null,
+    comments: null,
+    commentsReady: false,
+    loaded: false,
+    loading: false,
+    error: ''
+  };
+
+  function loadStats() {
+    if (statsState.loading) return Promise.resolve();
+    statsState.loading = true;
+    statsState.error = '';
+    return adminApi('/api/admin/stats.php').then(function (data) {
+      var s = (data && data.stats) ? data.stats : {};
+      statsState.loading = false;
+      statsState.loaded = true;
+      statsState.users = (typeof s.users === 'number') ? s.users : null;
+      statsState.commentsReady = !!s.commentsReady;
+      statsState.comments = (typeof s.pendingComments === 'number') ? s.pendingComments : null;
+      renderDashboard();
+    }).catch(function (err) {
+      statsState.loading = false;
+      statsState.loaded = true;
+      statsState.error = (err && err.message) ? err.message : '加载失败';
+      if (!handleAdminError(err, '统计加载失败')) {
+        renderDashboard();
+      }
+    });
+  }
+
   function renderDashboard() {
     setText('#statGames', store.loaded ? String(store.all.length) : '–');
     setText('#statHot', store.loaded ? String(store.hot.length) : '–');
-    // 后端暂无用户统计 / 评论接口：显示占位，不再展示虚假演示值
-    setText('#statUsers', '–');
-    setText('#statComments', '–');
+    setText('#statUsers', statsState.users === null ? '–' : String(statsState.users));
+    var usersSub = $('#statUsersSub');
+    if (usersSub) usersSub.textContent = statsState.error ? '统计加载失败' : 'gc_users 表';
+    // 评论功能尚未接入：仅当后端声明 commentsReady 时显示数量，否则保持占位
+    setText('#statComments', (statsState.commentsReady && statsState.comments !== null) ? String(statsState.comments) : '–');
 
     var recent = $('#consoleRecentGames');
     if (!recent) return;
@@ -995,6 +1079,295 @@
   }
 
   /* ============================================================
+   * 用户管理（/api/admin/users.php、/api/admin/user.php）
+   * ============================================================ */
+  var usersState = {
+    query: '',
+    filter: 'all',
+    page: 1,
+    pageSize: 10,
+    loaded: false,
+    loading: false,
+    error: '',
+    items: [],
+    total: 0,
+    pages: 1,
+    currentUserId: null
+  };
+
+  function isAdminRole(role) {
+    return role === 'super_admin' || role === 'admin';
+  }
+
+  function roleText(role) {
+    if (role === 'super_admin') return '超级管理员';
+    if (role === 'admin') return '管理员';
+    return '普通用户';
+  }
+
+  function initialOf(text) {
+    var s = String(text || '?').trim();
+    return s ? s.charAt(0).toUpperCase() : '?';
+  }
+
+  function shortTime(str) {
+    if (!str) return '—';
+    var s = String(str);
+    return s.length >= 16 ? s.slice(0, 16) : s;
+  }
+
+  function findUserById(id) {
+    for (var i = 0; i < usersState.items.length; i++) {
+      if (String(usersState.items[i].id) === String(id)) return usersState.items[i];
+    }
+    return null;
+  }
+
+  function buildUserRow(u) {
+    var tr = document.createElement('tr');
+    tr.setAttribute('data-user-row', String(u.id));
+
+    var tdUser = el('td');
+    var cell = el('div', 'console-user-cell');
+    var av = el('span', 'console-user-avatar', initialOf(u.displayName || u.username));
+    av.setAttribute('aria-hidden', 'true');
+    cell.appendChild(av);
+    var meta = el('div', 'console-user-meta');
+    meta.appendChild(el('div', 'console-cell-title', u.displayName || u.username || '用户'));
+    meta.appendChild(el('div', 'console-cell-sub', '@' + (u.username || '')));
+    cell.appendChild(meta);
+    tdUser.appendChild(cell);
+    tr.appendChild(tdUser);
+
+    var tdMail = el('td');
+    tdMail.appendChild(el('div', 'console-cell-sub', u.email || '未绑定'));
+    var uuid = el('div', 'console-cell-sub console-cell-truncate', u.uuid || '—');
+    uuid.title = u.uuid || '';
+    tdMail.appendChild(uuid);
+    tr.appendChild(tdMail);
+
+    var tdRole = el('td');
+    tdRole.appendChild(el('span', 'console-tag' + (isAdminRole(u.role) ? ' console-tag-accent' : ''), roleText(u.role)));
+    tr.appendChild(tdRole);
+
+    var active = u.status === 'active';
+    var tdStatus = el('td');
+    tdStatus.appendChild(el('span', 'console-tag ' + (active ? 'console-tag-ok' : 'console-tag-danger'), active ? '正常' : '已禁用'));
+    tr.appendChild(tdStatus);
+
+    var tdCreated = el('td', '', shortTime(u.createdAt));
+    tdCreated.title = u.createdAt || '';
+    tr.appendChild(tdCreated);
+
+    var tdLogin = el('td', '', shortTime(u.lastLoginAt));
+    tdLogin.title = u.lastLoginAt || '';
+    tr.appendChild(tdLogin);
+
+    var tdAct = el('td');
+    var acts = el('div', 'console-user-actions');
+    var isSelf = usersState.currentUserId != null && String(usersState.currentUserId) === String(u.id);
+    if (isSelf) {
+      var selfTag = el('span', 'console-cell-sub', '当前账号');
+      selfTag.title = '不能禁用或降级当前登录账号';
+      acts.appendChild(selfTag);
+    } else {
+      var roleBtn = el('button', 'console-link-btn', isAdminRole(u.role) ? '取消管理员' : '设为管理员');
+      roleBtn.type = 'button';
+      roleBtn.setAttribute('data-user-role-set', isAdminRole(u.role) ? 'user' : 'super_admin');
+      roleBtn.setAttribute('data-user-id', String(u.id));
+      acts.appendChild(roleBtn);
+      var statusBtn = el('button', 'console-link-btn' + (active ? ' console-link-danger' : ''), active ? '禁用' : '启用');
+      statusBtn.type = 'button';
+      statusBtn.setAttribute('data-user-status-set', active ? 'disabled' : 'active');
+      statusBtn.setAttribute('data-user-id', String(u.id));
+      acts.appendChild(statusBtn);
+    }
+    tdAct.appendChild(acts);
+    tr.appendChild(tdAct);
+
+    return tr;
+  }
+
+  function appendUsersEmpty(text) {
+    var tbody = $('#usersTableBody');
+    if (!tbody) return;
+    var tr = document.createElement('tr');
+    var td = document.createElement('td');
+    td.colSpan = 7;
+    td.appendChild(el('div', 'console-empty', text));
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+
+  function renderUsers() {
+    var tbody = $('#usersTableBody');
+    if (!tbody) return;
+    tbody.textContent = '';
+
+    if (usersState.loading && !usersState.loaded) {
+      appendUsersEmpty('正在加载…');
+    } else if (usersState.error) {
+      appendUsersEmpty('加载失败：' + usersState.error);
+    } else if (!usersState.items.length) {
+      appendUsersEmpty((usersState.query || usersState.filter !== 'all') ? '没有符合条件的用户' : '暂无注册用户');
+    } else {
+      usersState.items.forEach(function (u) { tbody.appendChild(buildUserRow(u)); });
+    }
+
+    setText('#usersCount', '共 ' + usersState.total + ' 位用户');
+    setText('#usersPageInfo', '第 ' + usersState.page + ' / ' + usersState.pages + ' 页 · 共 ' + usersState.total + ' 条'
+      + (usersState.loading ? ' · 加载中…' : ''));
+    var prev = $('#usersPrev'), next = $('#usersNext');
+    if (prev) prev.disabled = usersState.page <= 1;
+    if (next) next.disabled = usersState.page >= usersState.pages;
+  }
+
+  function loadUsers() {
+    if (usersState.loading) return Promise.resolve();
+    usersState.loading = true;
+    usersState.error = '';
+    var cached = (window.Auth && window.Auth.get) ? window.Auth.get() : null;
+    if (cached && cached.id != null) usersState.currentUserId = cached.id;
+    renderUsers();
+
+    var params = new URLSearchParams();
+    if (usersState.query.trim()) params.set('q', usersState.query.trim());
+    if (usersState.filter === 'admin' || usersState.filter === 'user') params.set('role', usersState.filter);
+    if (usersState.filter === 'disabled') params.set('status', 'disabled');
+    params.set('page', String(usersState.page));
+    params.set('pageSize', String(usersState.pageSize));
+
+    return adminApi('/api/admin/users.php?' + params.toString()).then(function (data) {
+      usersState.loading = false;
+      usersState.loaded = true;
+      usersState.items = Array.isArray(data.items) ? data.items : [];
+      usersState.total = Number(data.total) || 0;
+      usersState.page = Number(data.page) || 1;
+      usersState.pages = Number(data.pages) || 1;
+      renderUsers();
+      if (usersState.currentUserId == null && window.Auth && window.Auth.ready) {
+        window.Auth.ready().then(function (user) {
+          if (user && user.id != null) {
+            usersState.currentUserId = user.id;
+            renderUsers();
+          }
+        });
+      }
+    }).catch(function (err) {
+      usersState.loading = false;
+      usersState.loaded = true;
+      usersState.error = (err && err.message) ? err.message : '加载失败';
+      usersState.items = [];
+      usersState.total = 0;
+      usersState.pages = 1;
+      if (!handleAdminError(err, '用户列表加载失败')) {
+        renderUsers();
+      }
+    });
+  }
+
+  function updateUser(id, payload) {
+    var body = { id: Number(id) };
+    if (payload && payload.role) body.role = payload.role;
+    if (payload && payload.status) body.status = payload.status;
+    return adminApi('/api/admin/user.php', { method: 'POST', body: body }).then(function (data) {
+      var updated = data.user;
+      if (updated) {
+        for (var i = 0; i < usersState.items.length; i++) {
+          if (String(usersState.items[i].id) === String(updated.id)) {
+            usersState.items[i] = updated;
+            break;
+          }
+        }
+      }
+      renderUsers();
+      toast('用户信息已更新');
+      loadStats();
+      // 重新拉取当前筛选结果（例如在「管理员 / 已禁用」筛选下移出被修改的用户）
+      loadUsers();
+    }).catch(function (err) {
+      if (!handleAdminError(err, '操作失败')) {
+        toast((err && err.message) ? err.message : '操作失败');
+      }
+    });
+  }
+
+  function initUsersEvents() {
+    var search = $('#usersSearch');
+    var timer = null;
+    if (search) {
+      search.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          usersState.query = search.value || '';
+          usersState.page = 1;
+          loadUsers();
+        }, 250);
+      });
+    }
+
+    $all('.console-chip[data-user-filter]').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        usersState.filter = chip.getAttribute('data-user-filter') || 'all';
+        usersState.page = 1;
+        $all('.console-chip[data-user-filter]').forEach(function (c) {
+          c.classList.toggle('is-active', c === chip);
+        });
+        loadUsers();
+      });
+    });
+
+    var refresh = $('#usersRefreshBtn');
+    if (refresh) {
+      refresh.addEventListener('click', function () {
+        loadUsers().then(function () { loadStats(); });
+      });
+    }
+
+    var prev = $('#usersPrev');
+    if (prev) {
+      prev.addEventListener('click', function () {
+        if (usersState.page > 1) { usersState.page -= 1; loadUsers(); }
+      });
+    }
+    var next = $('#usersNext');
+    if (next) {
+      next.addEventListener('click', function () {
+        if (usersState.page < usersState.pages) { usersState.page += 1; loadUsers(); }
+      });
+    }
+
+    var tbody = $('#usersTableBody');
+    if (tbody) {
+      tbody.addEventListener('click', function (e) {
+        var btn = (e.target && e.target.closest) ? e.target.closest('[data-user-role-set],[data-user-status-set]') : null;
+        if (!btn) return;
+        var id = btn.getAttribute('data-user-id');
+        var user = findUserById(id);
+        if (!user) return;
+        var label = user.displayName ? (user.displayName + ' (@' + user.username + ')') : ('@' + user.username);
+        if (btn.hasAttribute('data-user-role-set')) {
+          var newRole = btn.getAttribute('data-user-role-set');
+          var roleMsg = newRole === 'super_admin'
+            ? '确定将 ' + label + ' 设为超级管理员吗？'
+            : '确定取消 ' + label + ' 的管理员权限吗？';
+          askConfirm(newRole === 'super_admin' ? '设为管理员' : '取消管理员', roleMsg, function () {
+            updateUser(user.id, { role: newRole });
+          });
+        } else {
+          var newStatus = btn.getAttribute('data-user-status-set');
+          var statusMsg = newStatus === 'disabled'
+            ? '确定禁用 ' + label + ' 吗？禁用后该用户将无法登录本站，其现有会话也会在下次请求时失效。'
+            : '确定启用 ' + label + ' 吗？启用后该用户可重新登录。';
+          askConfirm(newStatus === 'disabled' ? '禁用用户' : '启用用户', statusMsg, function () {
+            updateUser(user.id, { status: newStatus });
+          });
+        }
+      });
+    }
+  }
+
+  /* ============================================================
    * 全局按键
    * ============================================================ */
   function initKeys() {
@@ -1035,7 +1408,9 @@
     initGamesEvents();
     initGameForm();
     initHotEvents();
+    initUsersEvents();
     renderSettings();
+    loadStats();
 
     loadStore().then(function () {
       refreshAll();
