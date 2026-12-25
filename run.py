@@ -756,11 +756,11 @@ def print_usage():
     print("用法：")
     print("  python run.py               进入交互菜单")
     print("  python run.py -1 -4 ...     按顺序直接执行指定操作(编号 1-6，0 结束)")
+    print("  加 -m / --menu              执行完指定操作后进入交互菜单(否则执行完退出)")
 
 
 def run_cli(codes):
-    """按顺序直接执行给定的操作编号，执行完退出(不进入交互菜单)。"""
-    print_banner()
+    """按顺序直接执行给定的操作编号，返回执行状态码(banner 由调用方打印)。"""
     rc = 0
     for code in codes:
         if code == "0":
@@ -779,8 +779,17 @@ def run_cli(codes):
 
 def main():
     argv = sys.argv[1:]
-    if argv:
-        codes, err = parse_cli(argv)
+    want_menu = False
+    ops = []
+    for arg in argv:
+        if arg in ("-m", "--menu"):
+            want_menu = True
+        else:
+            ops.append(arg)
+
+    codes = None
+    if ops:
+        codes, err = parse_cli(ops)
         if err == "HELP":
             print_usage()
             return 0
@@ -788,9 +797,14 @@ def main():
             print(err)
             print_usage()
             return 2
-        return run_cli(codes)
 
-    print_banner()
+    if codes:
+        print_banner()
+        rc = run_cli(codes)
+        if not want_menu:
+            return rc
+    else:
+        print_banner()
     while True:
         print_menu()
         try:
