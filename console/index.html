@@ -62,7 +62,7 @@
         <div class="console-admin">
           <span class="console-avatar" aria-hidden="true">管</span>
           <span class="console-admin-meta">
-            <span class="console-admin-name" id="adminName">风铃</span>
+            <span class="console-admin-name" id="adminName">管理员</span>
             <span class="console-admin-handle" id="adminHandle">@admin</span>
           </span>
           <span class="console-role-tag">超级管理员</span>
@@ -143,7 +143,7 @@
               <span class="console-stat-body">
                 <span class="console-stat-label">注册用户</span>
                 <strong class="console-stat-num" id="statUsers">–</strong>
-                <span class="console-stat-sub">演示数据</span>
+                <span class="console-stat-sub">待用户统计接口</span>
               </span>
             </div>
             <div class="console-stat">
@@ -152,8 +152,8 @@
               </span>
               <span class="console-stat-body">
                 <span class="console-stat-label">待审评论</span>
-                <strong class="console-stat-num" id="statComments">0</strong>
-                <span class="console-stat-sub">待接入后端</span>
+                <strong class="console-stat-num" id="statComments">–</strong>
+                <span class="console-stat-sub">待评论接口</span>
               </span>
             </div>
           </div>
@@ -275,31 +275,14 @@
 
         <!-- ==================== 用户管理 ==================== -->
         <section class="console-view" data-view-panel="users">
-          <div class="console-card console-table-card">
-            <div class="console-table-wrap">
-              <table class="console-table">
-                <thead>
-                  <tr>
-                    <th>显示名称</th>
-                    <th>用户名</th>
-                    <th>电子邮箱</th>
-                    <th>角色</th>
-                    <th>注册时间</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><span class="console-cell-strong">风铃</span></td>
-                    <td>demouser</td>
-                    <td>demouse@example.com</td>
-                    <td><span class="console-role-tag">超级管理员</span></td>
-                    <td>2026-11-28 03:01</td>
-                  </tr>
-                </tbody>
-              </table>
+          <div class="console-card console-placeholder">
+            <div class="console-placeholder-icon">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             </div>
+            <h2 class="console-placeholder-title">用户管理</h2>
+            <p class="console-placeholder-text">用户列表、角色与账号状态管理需要后端管理员接口支持，当前尚未接入；接入后将在此展示真实注册用户。</p>
           </div>
-          <p class="console-note">用户数据当前为静态演示；接入主站统一登录与 PHP 后端后，可在此管理角色与账号状态。</p>
+          <p class="console-note">说明：本页不再展示静态演示用户；接口接入前如需设置管理员，请使用 <code>php api/tools/set_role.php &lt;账号&gt; super_admin</code>。</p>
         </section>
 
         <!-- ==================== 站点设置 ==================== -->

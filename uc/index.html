@@ -49,10 +49,10 @@
         <!-- 用户弹出菜单（桌面端默认展开，对应参考图） -->
         <div class="uc-user-menu" id="ucUserMenu">
           <div class="uc-user-card">
-            <span class="uc-avatar uc-avatar-md" aria-hidden="true" data-user-avatar>风</span>
+            <span class="uc-avatar uc-avatar-md" aria-hidden="true" data-user-avatar>?</span>
             <div class="uc-user-meta">
-              <span class="uc-user-name" data-user-name>风铃</span>
-              <span class="uc-user-handle" data-user-handle>@demouser</span>
+              <span class="uc-user-name" data-user-name>—</span>
+              <span class="uc-user-handle" data-user-handle>@—</span>
               <span class="uc-role-tag">
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.2 3 7.4 7 8.6 4-1.2 7-4.4 7-8.6V6z"/><path d="m9 12 2 2 4-4"/></svg>
                 <span data-user-role>普通用户</span>
@@ -61,7 +61,7 @@
           </div>
 
           <div class="uc-user-actions">
-            <a class="uc-menu-item" href="/console">
+            <a class="uc-menu-item" href="/console" data-admin-only hidden>
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               <span>管理中心</span>
               <svg class="uc-menu-trail" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>
@@ -99,9 +99,9 @@
 
         <!-- 底部用户条 -->
         <button class="uc-user-bar" id="ucUserBar" type="button" aria-expanded="true" aria-controls="ucUserMenu">
-          <span class="uc-avatar uc-avatar-xs" aria-hidden="true" data-user-avatar>风</span>
+          <span class="uc-avatar uc-avatar-xs" aria-hidden="true" data-user-avatar>?</span>
           <span class="uc-user-bar-meta">
-            <span class="uc-user-bar-name" data-user-name>风铃</span>
+            <span class="uc-user-bar-name" data-user-name>—</span>
             <span class="uc-user-bar-role" data-user-role>普通用户</span>
           </span>
           <span class="uc-user-bar-icons" aria-hidden="true">
@@ -120,15 +120,15 @@
       <header class="uc-mobile-bar">
         <button class="uc-menu-btn" id="ucMenuBtn" type="button" aria-label="打开菜单" aria-controls="ucSidebar" aria-expanded="false">☰</button>
         <span class="uc-mobile-title">我的</span>
-        <span class="uc-avatar uc-avatar-xs" aria-hidden="true" data-user-avatar>风</span>
+        <span class="uc-avatar uc-avatar-xs" aria-hidden="true" data-user-avatar>?</span>
       </header>
 
       <!-- 顶部用户信息栏 -->
       <header class="uc-topbar" id="ucTop">
-        <span class="uc-avatar uc-avatar-lg" aria-hidden="true" data-user-avatar>风</span>
+        <span class="uc-avatar uc-avatar-lg" aria-hidden="true" data-user-avatar>?</span>
         <div class="uc-topbar-info">
-          <h1 class="uc-topbar-name" data-user-name>风铃</h1>
-          <p class="uc-topbar-handle" id="ucHandle">@demouser</p>
+          <h1 class="uc-topbar-name" data-user-name>—</h1>
+          <p class="uc-topbar-handle" id="ucHandle">@—</p>
         </div>
         <div class="uc-edit-wrap" id="ucEditWrap">
           <button class="uc-edit-btn" id="ucEditBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="ucEditMenu">编辑</button>
@@ -153,14 +153,14 @@
           <div class="uc-card">
             <table class="uc-info">
               <tbody>
-                <tr><th>显示名称</th><td data-user-name>风铃</td></tr>
-                <tr><th>用户名</th><td data-user-username>demouser</td></tr>
+                <tr><th>显示名称</th><td data-user-name>—</td></tr>
+                <tr><th>用户名</th><td data-user-username>—</td></tr>
                 <tr><th>UUID</th><td><code class="uc-uuid" data-user-uuid>—</code></td></tr>
                 <tr>
                   <th>电子邮箱</th>
                   <td>
                     <span class="uc-cell-inline">
-                      <span data-user-email>demouse@example.com</span>
+                      <span data-user-email>—</span>
                       <svg class="uc-verified" data-email-verified hidden viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="已验证" role="img"><title>邮箱已验证</title><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
                     </span>
                   </td>
@@ -256,16 +256,16 @@
             <div class="uc-form-fields">
               <div class="field">
                 <label class="field-label" for="ucUser">用户名</label>
-                <input class="field-input" id="ucUser" name="username" type="text" value="demouser" disabled />
+                <input class="field-input" id="ucUser" name="username" type="text" value="" disabled />
               </div>
               <div class="field">
                 <label class="field-label" for="ucName">显示名称 <span class="uc-req">*</span></label>
-                <input class="field-input" id="ucName" name="displayName" type="text" value="风铃" maxlength="50" required />
+                <input class="field-input" id="ucName" name="displayName" type="text" value="" maxlength="50" required />
               </div>
               <div class="field">
                 <label class="field-label" for="ucMail">电子邮箱 <span class="uc-req">*</span></label>
                 <div class="uc-input-action">
-                  <input class="field-input" id="ucMail" name="email" type="email" value="demouse@example.com" maxlength="100" readonly required />
+                  <input class="field-input" id="ucMail" name="email" type="email" value="" maxlength="100" readonly required />
                   <button class="uc-input-btn" id="ucChangeEmailBtn" type="button">修改</button>
                 </div>
               </div>
@@ -347,7 +347,7 @@
         <div class="uc-modal-body">
           <div class="field">
             <label class="field-label" for="ucNewMail">新电子邮箱 <span class="uc-req">*</span></label>
-            <input class="field-input" id="ucNewMail" name="newEmail" type="email" autocomplete="email" value="demouse@example.com" required />
+            <input class="field-input" id="ucNewMail" name="newEmail" type="email" autocomplete="email" placeholder="请输入新电子邮箱" required />
           </div>
           <div class="field">
             <label class="field-label" for="ucCode">验证码 <span class="uc-req">*</span></label>

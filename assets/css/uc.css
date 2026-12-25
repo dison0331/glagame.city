@@ -103,6 +103,7 @@
   box-shadow: var(--theme-menu-shadow);
 }
 .uc-user-menu[hidden] { display: none; }
+.uc-menu-item[hidden] { display: none; }
 
 .uc-user-card {
   display: flex;

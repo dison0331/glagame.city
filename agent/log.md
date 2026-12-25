@@ -99,3 +99,27 @@
 - 问题：VS Code Pylance（Windows 分析环境）报 `os.killpg`、`signal.SIGKILL` 不存在（run.py `kill_pid` 的 POSIX 分支）；运行期在 Windows 走 `taskkill` 分支不受影响，但静态检查告警。
 - 修复：`kill_pid` 内改用 `getattr(os, "killpg", None)` 与 `getattr(signal, "SIGKILL", None) or signal.SIGTERM`，保留 POSIX 行为同时消除 Windows 静态检查报错。
 - 验证：`python -m py_compile run.py` 通过；菜单 6 冒烟正常。
+
+## [2026-12-26 00:45] [WorkBuddy] 全面审视项目并编写前端实施计划（待 Trae / codeartsdoer 审查）
+
+- 基线：`main` `3c22120`（工作区干净，与远端同步）。后端 `api/` 经审视确认仅覆盖认证域：7 个 auth 接口 + OIDC 登录/回调预留 + `set_role.php`；无管理员用户/统计、消息、改邮箱验证码、通知/身份/设备、游戏/热门持久化、评论、站点设置等接口。
+- 前端现状：`a2b86e5` 已完成认证域接线（auth.js、登录/注册、/uc 资料与改密、/console 守卫与管理信息、公共导航账户区）；遗留纯前端问题包括：logout 失败仍跳登录、登录页/注册页已登录不自动跳转、登录↔注册互链丢 `?redirect=`、401 未统一跳转、/uc 普通用户显示管理中心入口、/console 写死演示用户数与静态用户行；`/hot`、`/about`、`/bbc` 仍为建设中，导航搜索未接线，主题三处重复实现，`jjwd/jq.md` 约 180–210 行仍为旧「演示登录」描述。
+- 已写入 `agent/plan.md`（待审查稿，330 行）：M1 认证前端收口（必做）→ M2 纯前端页面（/hot 全部游戏页 + 搜索、/about、全站导航搜索；/bbc 维持占位）→ M3 主题收敛与无障碍；单列「阻塞清单 + 建议接口契约」；含实施顺序、测试矩阵 21 项、文件清单、风险与给审查者/用户的 10 个问题。
+- 未改动任何业务代码；等待 `agent/review.md` 审查结论与用户确认后再实施。
+
+## [2026-12-26] [Trae] 审查 `agent/plan.md`（合规性 + 安全性）
+
+- 结论：✅ 通过（可批准实施），无阻塞性问题；已写入 `agent/review.md`。合规性对照 `project_rules.md` 无违规；计划对现状的事实陈述全部属实（已逐条核验 api 仅认证域、logout 先清缓存后请求失败仍跳、console 假数据、hot/about/bbc 建设中、nav-search 未接线、jjwd/jq.md 180–210 过期、后端 same-origin/session_regenerate_id 等安全机制）。
+- 实施期安全硬性要求：M2 用 textContent 渲染防 XSS、link/img URL scheme 校验、`?q=` 回填用 value 防反射 XSS、logout 401 视为成功登出、redirectTarget 复用 safeRedirect；后端备案项（bcrypt 72 字节截断、tools/ Web 访问防护）不在本轮范围。
+- 建议：M1 必做、M2 纳入、M3 单独一轮；阻塞清单优先提 admin 用户/统计接口。
+
+## [2026-12-26 01:25] [WorkBuddy] 按审查结论实施 M1：前端与现有认证后端接轨；新增根目录 ooi.md
+
+- `assets/js/auth.js`：新增 `homeFor(user)`、`redirectTarget(fallback)`（复用 `safeRedirect` 白名单，阻止跳回 `/login`、`/register` 循环）、`handleUnauthorized(err)`（接口 401 清缓存并跳 `/login?redirect=当前地址`）；`logout()` 改为先请求服务端注销，成功或 401 已失效才清缓存返回 true，其他失败保留登录态返回 false（符合 Trae 审查 4.4）；全部暴露于 `window.Auth`。
+- `login/index.html`、`register/index.html`：已登录访问自动按角色 / `?redirect=` 跳转（head 加 `.auth-pending` 防闪烁）；登录 ↔ 注册互链保留 `?redirect=`；登录/注册成功改用 `redirectTarget(homeFor(user))`。
+- `uc.js` / `uc/index.html` / `uc.css`：资料与改密 401 改用 `Auth.handleUnauthorized`；退出登录失败 toast 不跳转、401 视为成功；`管理中心` 增加 `data-admin-only hidden`，仅管理员在 `applyUser` 显示；邮箱弹窗打开时新邮箱留空；清理 HTML 静态演示账号/默认值和头像字符兜底。
+- `console.js` / `console/index.html`：移除 `DEMO_USERS_COUNT` 与静态演示用户表，总览注册用户/待审评论改为「–」+「待用户统计接口 / 待评论接口」；用户管理改为空态占位（保留说明与提权命令）；退出登录处理失败；管理员名兜底改「管理员」。
+- 新增 `ooi.md`：登记所有无后端接口的功能（改邮箱、消息中心、通知配置、身份认证、登录设备、头像/背景、`/console` 用户管理/统计/游戏与热门持久化/评论审核/站点设置、`/bbc` 等）的前端现状、缺失后端能力、建议接口契约与优先级；并单列不依赖后端的纯前端待办（`/hot`、`/about`、导航搜索、主题收敛、无障碍）及后端备案项。
+- 文档同步：`jjwd/jq.md`（修正 auth.js / uc.js / console 等旧「演示登录 / 静态示例」描述，新增 ooi.md 条目与 todo/known_gaps）、`jjwd/rh.md`、`README.md`、`CHANGELOG.md`（2026-12-26 增量）、`agent/plan.md`（状态更新）。
+- 验证：`node --check` 三个 JS 文件通过；Node VM 单测 19/19（homeFor、redirectTarget 白名单/循环防护、logout 成功/失败/401、handleUnauthorized、login 缓存）；PHP 8.4 内置服务器 8137 端到端冒烟（register→me→profile→password→logout→me 401 及页面 200 `/` `/login/` `/register/` `/uc/` `/console/` `/ooi.md`）通过；浏览器实测测试账号登录后按 redirect 进入 `/uc/?view=profile&tab=detail` 显示真实资料、登录页注册链保留 `?redirect=`、已登录访问 `/login/?redirect=%2Fhot%2F` 跳 `/hot/`、普通用户访问 `/console/` 被送回 `/uc/`、提权后 `/console/` 总览显示「– / 待用户统计接口 / 待评论接口」。
+- 清理：停止 8137 测试服务端（`run.py` 菜单 5），删除测试生成的 `api/storage/users.sqlite` 与 `.workbuddy/qa_cookie.txt`；`api/storage` 恢复仅 `.gitkeep`/`.htaccess`，无残留服务端。临时测试脚本 `.workbuddy/qa_auth_test.js` 保留在已忽略目录。未改动 `api/**`、`data/*.json`、主题/无障碍模块。

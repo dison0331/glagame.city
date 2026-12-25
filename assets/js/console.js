@@ -15,7 +15,6 @@
   var THEME_KEY = 'site-theme';
   var STORAGE_KEY = 'console-draft';
   var PLACEHOLDER_IMG = '/assets/img/placeholder.svg';
-  var DEMO_USERS_COUNT = 1;
   var layout;
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -122,8 +121,14 @@
     if (!btn) return;
     btn.addEventListener('click', function () {
       if (window.Auth && window.Auth.logout) {
-        window.Auth.logout().then(function () {
-          window.location.href = '/login';
+        window.Auth.logout().then(function (ok) {
+          if (ok) {
+            window.location.href = '/login';
+          } else {
+            toast('退出失败，请稍后重试');
+          }
+        }).catch(function () {
+          toast('退出失败，请稍后重试');
         });
       } else {
         window.location.href = '/login';
@@ -507,8 +512,9 @@
   function renderDashboard() {
     setText('#statGames', store.loaded ? String(store.all.length) : '–');
     setText('#statHot', store.loaded ? String(store.hot.length) : '–');
-    setText('#statUsers', store.loaded ? String(DEMO_USERS_COUNT) : '–');
-    setText('#statComments', '0');
+    // 后端暂无用户统计 / 评论接口：显示占位，不再展示虚假演示值
+    setText('#statUsers', '–');
+    setText('#statComments', '–');
 
     var recent = $('#consoleRecentGames');
     if (!recent) return;

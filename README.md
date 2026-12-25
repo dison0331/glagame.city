@@ -20,6 +20,7 @@
 ├── README.md               # 本文件
 ├── CHANGELOG.md            # 更新日志
 ├── CONTRIBUTORS.md         # 贡献者名单与贡献指南
+├── ooi.md                  # 无后端能力清单（待后端接口的功能、前端现状与建议契约）
 ├── run.py                  # 本地开发助手（跨平台菜单 + 命令行参数 -N/-m：检查 PHP / 启动 PHP / 前端预览 / 查看与终止服务）
 ├── api/                    # PHP 7.4 后端（注册 / 登录 / 用户资料 / OIDC 预留）
 │   ├── README.md           # 后端部署与 OIDC 接入说明
@@ -148,6 +149,8 @@ Windows 用 `taskkill /T /F` 与无窗口方式运行，Linux / macOS 用进程�
 - 管理员：先注册账号，再执行 `php api/tools/set_role.php <邮箱|用户名|UUID> super_admin` 后即可进入 `/console`。
 - **OIDC 预留**：已内置 `halo-plugin-oidc-server` 的 OIDC 客户端（授权码 + PKCE + JWKS 验签），在 `api/config.local.php` 的 `oidc` 中开启并填写凭据后，登录页会出现「使用 Halo 账号登录」。
 - 生产部署：站点根目录可直接托管静态文件，但主机需支持 PHP 7.4+（宝塔 / 虚拟主机 PHP）；Nginx 需拒绝 `/api/storage/` 访问。
+- 前端与认证后端已接轨：已登录访问 `/login`、`/register` 自动按角色 / `redirect` 跳转，登录 ↔ 注册互链保留 `redirect`；退出登录失败不会误跳；会话过期（401）统一跳登录；`/uc` 的「管理中心」仅管理员显示；`/console` 不再展示演示用户与写死统计。
+- **没有后端接口的功能**（修改邮箱 / 邮件验证码、消息中心、通知配置、身份认证、登录设备、头像/背景、`/console` 用户管理与统计、游戏/热门持久化、评论审核、站点设置保存、论坛等）统一登记在 [ooi.md](ooi.md)，前端不伪造数据；纯前端待办（`/hot` 全部游戏页、`/about`、导航搜索、主题收敛等）见 `agent/plan.md` M2 / M3。
 
 
 

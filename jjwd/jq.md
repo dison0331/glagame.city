@@ -74,12 +74,13 @@
     "demo/run/": "run.py 运行状态与日志（srv-<pid>.json、logs/<kind>-<port>.log；已 gitignore）",
     "demo/php-install.md": "PHP 安装与运行指南",
     "demo/demo-user.md": "用户账号与登录策略说明",
+    "ooi.md": "无后端能力清单（前端已接/待接的功能、建议接口契约与优先级）",
     "assets/css/style.css": "结构样式（布局/尺寸/动效/排版，颜色用 var）",
     "assets/css/theme-dark.css": "暗色主题变量（兼 :root 兜底）",
     "assets/css/theme-light.css": "亮色主题变量（暖米黄底 + 蓝紫主色）",
     "assets/css/uc.css": "用户后台 /uc 页面级样式（左侧栏 + 顶栏 + 标签页 + 弹窗，断点 768px）",
     "assets/css/console.css": "管理后台 /console 页面级样式（侧栏 + 统计卡 + 表格 + 开关 + 弹窗，断点 768px）",
-    "assets/js/auth.js": "登录态演示与页面守卫（window.Auth：KEY='site-auth'，get/isLoggedIn/isAdmin/login/logout/requireLogin/requireAdmin/loginUrl/safeRedirect）",
+    "assets/js/auth.js": "登录态（PHP 服务端会话 + localStorage['site-auth'] 首屏缓存）与页面守卫（window.Auth：get/isLoggedIn/isAdmin/isAdminUser/ready/refresh/fetchMe/login/register/logout/updateProfile/changePassword/providers/loginUrl/homeFor/redirectTarget/handleUnauthorized/requireLogin/requireAdmin/safeRedirect）",
     "assets/js/config.js": "站点配置（唯一配置入口）",
     "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
     "assets/js/hotgames.js": "热门游戏模块 window.HotGames",
@@ -174,10 +175,10 @@
       "role": "用户后台 /uc 页面（Halo 风格个人中心，按参考截图复刻布局）",
       "key_nodes": {
         "sidebar": "#ucSidebar > .uc-brand + .uc-nav（我的 data-view=profile / 消息 data-view=messages / 内容 → 文章、收藏和点赞）+ .uc-side-foot（#ucUserMenu 用户菜单 + #ucUserBar 用户条）",
-        "user_menu": "#ucUserMenu（.uc-user-card + 管理中心 /console + 外观 data-set-theme=system|light|dark + 主题设置 + 退出登录 /login）",
+        "user_menu": "#ucUserMenu（.uc-user-card + 管理中心 /console（仅管理员显示，data-admin-only 默认 hidden）+ 外观 data-set-theme=system|light|dark + 主题设置 + 退出登录 /login）",
         "topbar": "#ucTop（.uc-avatar-lg + [data-user-name] + #ucHandle + #ucEditWrap > #ucEditBtn + #ucEditMenu）",
         "tabs": "role=tablist 4 项：detail / notify / identity / devices",
-        "panels": "data-panel=detail（信息表 .uc-info 6 行）/ notify、identity、devices 为空态占位",
+        "panels": "data-panel=detail（信息表 .uc-info 7 行：显示名称 / 用户名 / UUID / 邮箱 / 角色 / 描述 / 注册时间）/ notify、identity、devices 为空态占位",
         "messages": "#ucMessagesView（.uc-msg-tab 未读/已读 + 计数 #ucUnreadCount/#ucReadCount；工具栏 #ucMsgReadBtn/#ucMsgReadAllBtn/#ucMsgDeleteBtn；列表 #ucMsgList；详情 #ucMsgDetail）",
         "edit_dropdown": "#ucEditBtn → #ucEditMenu（修改资料 data-open-modal=profile / 修改密码 data-open-modal=password）",
         "modals": "#ucProfileModal（#ucProfileForm：ucUser 禁用 / ucName / ucMail 只读 + #ucChangeEmailBtn / ucDesc）/ #ucPasswordModal（#ucPwdForm：ucOldPwd / ucNewPwd / ucNewPwd2，带 data-toggle-pwd 显隐）/ #ucEmailModal（#ucEmailForm：ucNewMail / ucCode + #ucSendCodeBtn / ucVerifyPwd）",
@@ -185,25 +186,31 @@
       },
       "responsive": "< 768px 侧边栏转抽屉（#ucMenuBtn + #ucScrim），显示 .uc-mobile-bar",
       "auth_guard": "head 同步加载 auth.js 并调用 Auth.requireLogin()；未登录 location.replace('/login?redirect=' + encodeURIComponent(pathname + search))",
-      "notes": "数据为静态示例（显示名称 风铃 / 用户名 demouser / 邮箱 demouse@example.com）；编辑保存仅前端回写显示，后端未接入；退出登录 #ucLogout 清除 site-auth 后跳 /login。"
+      "notes": "页面为真实后端数据（Auth.ready 回填显示名称 / 用户名 / UUID / 邮箱 / 角色 / 描述 / 注册时间）；修改资料、修改密码调用 /api/auth/profile.php、/api/auth/password.php 真实落库，401 时 Auth.handleUnauthorized 跳登录；修改邮箱弹窗保留界面并提示邮件服务未接入（不做假修改）；退出登录 #ucLogout 调用 Auth.logout()，成功（或 401）跳 /login、失败提示不误跳。"
     },
     {
       "path": "assets/js/auth.js",
-      "role": "登录态演示与页面守卫（全局 window.Auth）",
+      "role": "登录态与页面守卫（PHP 服务端会话为权威 + localStorage 首屏缓存；全局 window.Auth）",
       "storage_key": "site-auth",
-      "storage_shape": {"loggedIn": "boolean", "username": "string", "email": "string", "role": "string(super_admin|user)", "displayName": "string", "loginAt": "number(ms)"},
+      "storage_shape": {"loggedIn": "boolean", "id": "number|null", "uuid": "string", "username": "string", "email": "string", "role": "string(user|super_admin)", "displayName": "string", "description": "string", "status": "string", "emailVerified": "boolean", "createdAt": "string", "updatedAt": "string", "lastLoginAt": "string|null", "loginAt": "number(ms)"},
       "api": {
-        "get": "返回登录标记对象或 null",
-        "isLoggedIn": "boolean",
-        "isAdmin": "role === 'super_admin' 时为 true",
-        "login": "login({username,email,role,displayName}) 写入 localStorage['site-auth'] 并返回数据",
-        "logout": "移除 localStorage['site-auth']",
+        "get": "读取首屏缓存对象或 null（仅用于渲染，不作鉴权依据）",
+        "isLoggedIn": "基于缓存判断 boolean",
+        "isAdmin / isAdminUser": "role 为 super_admin 或 admin",
+        "ready / refresh / fetchMe": "请求 /api/auth/me.php?optional=1 校验服务端会话并同步缓存",
+        "login / register": "POST /api/auth/login.php、/register.php，成功后写入缓存并返回用户对象",
+        "logout": "POST /api/auth/logout.php；成功或 401 → 清缓存并返回 true；其他失败保留登录态返回 false",
+        "updateProfile / changePassword": "POST /api/auth/profile.php、/password.php（401 由调用方 handleUnauthorized 处理）",
+        "providers": "GET /api/auth/providers.php（探测 OIDC）",
         "loginUrl": "返回 '/login?redirect=' + encodeURIComponent(pathname + search)",
-        "requireLogin": "未登录时 location.replace 到登录地址并返回 false；已登录返回 true",
-        "requireAdmin": "未登录 → /login?redirect=…；已登录但非 super_admin → /uc/?view=profile&tab=detail；仅管理员返回 true",
-        "safeRedirect": "读取 ?redirect=，仅允许站内绝对路径（/ 开头且非 // 或 /\\），否则返回 fallback（默认 /uc/）"
+        "homeFor": "管理员 → /console/；其余 → /uc/",
+        "redirectTarget": "读取 ?redirect=（复用 safeRedirect 白名单）否则 fallback；若指向 /login 或 /register 则回退 fallback 防循环",
+        "handleUnauthorized": "接口 401 时清缓存并跳 /login?redirect=当前地址，返回 true 供调用方中断错误展示",
+        "requireLogin": "异步守卫：未登录 location.replace 到登录地址并返回 null；已登录返回用户",
+        "requireAdmin": "异步守卫：未登录 → /login?redirect=…；已登录非管理员 → /uc/?view=profile&tab=detail",
+        "safeRedirect": "读取 ?redirect=，仅允许站内绝对路径（/ 开头且非 // 或 /\\），否则返回 fallback"
       },
-      "notes": "后端 PHP 统一登录接入后，只需将 get()/isLoggedIn()/isAdmin() 改为读取服务端登录态与角色；当前不校验真实密码。演示登录规则：login/index.html 中用户名 admin / administrator 记为 super_admin（显示名 风铃），其余为 user。"
+      "notes": "真实登录态由 PHP 会话（gc_session Cookie）决定；localStorage['site-auth'] 仅首屏缓存。公共页面 #account 由 Auth 自动渲染头像 + 昵称 /「登陆」；首次打开时异步校验会话（html.auth-pending 隐藏页面防闪烁）。"
     },
     {
       "path": "assets/css/uc.css",
@@ -218,15 +225,16 @@
         "initTabs: 4 个标签页切换（.uc-tab[data-tab] ↔ .uc-panel[data-panel]）；URL 规范 /uc/?view=profile&tab={tab}，支持刷新保持与 popstate 回退",
         "initViewNav: 侧边栏 [data-view=profile|messages] 切换主区视图（.uc-topbar/.uc-content ↔ #ucMessagesView）；消息页 URL /uc/?view=notifications（不含 tab），我的 URL /uc/?view=profile&tab={currentTab}；启动 normalizeViewUrl 规范化地址；popstate 同步视图与标签",
         "initMessages: 消息中心——默认未读，未读/已读切换、选择查看、行内删除、标记已读、全部已读、删除选中（MSG_DATA 为空数组，不预置示例通知；空态显示「暂无消息」等）",
+        "initUser: Auth.ready() 回填真实用户到 [data-user-name]/[data-user-username]/[data-user-handle]/[data-user-email]/[data-user-uuid]/[data-user-role]/[data-user-avatar]/[data-user-created]；仅管理员显示 [data-admin-only]（管理中心入口）",
         "initPlaceholders: [data-placeholder] 点击轻提示，不跳转",
-        "initLogout: #ucLogout 点击清除 site-auth（Auth.logout）并跳转 /login",
+        "initLogout: #ucLogout 调用 Auth.logout()；成功（含 401 已失效）跳 /login，失败 toast「退出失败，请稍后重试」不跳转",
         "initUserMenu: #ucUserBar 展开/收起 #ucUserMenu（桌面默认展开，窄屏默认收起）",
         "initDrawer: <768px 抽屉开关、遮罩点击",
         "initTheme: data-set-theme=system|light|dark，写 localStorage['site-theme'] 与 html[data-theme]；prefers-color-scheme 变化时若当前为 system 则实时应用",
         "initEditMenu: #ucEditBtn 开关 #ucEditMenu；[data-open-modal=profile|password|email] 打开弹窗；点击外部关闭",
         "initKeys: Esc 关闭最上层弹窗→编辑菜单→抽屉；Ctrl/Cmd+Enter 提交当前弹窗表单",
         "initPwdToggles: [data-toggle-pwd] 切换密码输入框 type 与眼睛图标",
-        "initForms: [data-close-modal] 关闭所在弹窗；资料校验（显示名称必填 ≤50、邮箱 ≤100、描述 ≤2048，成功后关闭弹窗 + Toast + 回写显示）；修改密码校验（旧密码必填；新密码 5–257 位且匹配 /^[A-Za-z0-9!@#$%^&*.?]+$/；确认一致；成功后关闭弹窗 + Toast）；修改邮箱校验（发送验证码前 toast 提示空/格式错误；60s 倒计时；验证成功回写详情并刷新资料弹窗邮箱）；每次打开弹窗重置/回填表单（对齐 Halo 重新挂载）"
+        "initForms: [data-close-modal] 关闭所在弹窗；资料校验（显示名称必填 ≤50、邮箱 ≤100、描述 ≤2048，调用 Auth.updateProfile 成功后关闭弹窗 + Toast + 回写显示）；修改密码校验（旧密码必填；新密码 5–257 位且匹配 /^[A-Za-z0-9!@#$%^&*.?]+$/；确认一致；调用 Auth.changePassword 成功后关闭弹窗 + Toast）；资料/改密收到 401 → Auth.handleUnauthorized 跳登录；修改邮箱校验（发送验证码前 toast 提示空/格式错误；60s 倒计时；提交固定提示邮件服务未接入、不做假修改；打开弹窗时新邮箱输入框留空）；每次打开弹窗重置/回填表单（对齐 Halo 重新挂载）"
       ]
     },
     {
@@ -244,7 +252,7 @@
         "modals": "#gameModal（#gameForm：gameName / gameAuthor / gameImg + #gameImgPreview / gameDesc / gameLink / #gameFormMsg）/ #confirmModal（#confirmTitle/#confirmText/#confirmOk）/ #exportModal（#exportAll / #exportHot / [data-copy]）"
       },
       "responsive": "< 768px 侧边栏转抽屉（#consoleMenuBtn + #consoleScrim）",
-      "notes": "配色全部走主题变量；统计中注册用户为演示值 1，待审评论 0；用户管理为静态演示行。"
+      "notes": "配色全部走主题变量；全部游戏/热门数量来自 data/*.json；注册用户与待审评论统计显示「–」并标注待接口（已移除写死的演示值）；用户管理已改为空态占位（无后端管理员用户接口）。"
     },
     {
       "path": "assets/css/console.css",
@@ -259,16 +267,16 @@
       "storage_shape": {"all": "Game[]（草稿的全部游戏）", "hot": "Game[]（草稿的热门游戏，顺序即展示顺序）"},
       "data_source": "fetch data/all.json、data/hot.json（基于 SITE_CONFIG.allDataUrl / hotDataUrl）；存在草稿时优先使用草稿；Game 字段固定 name/img/author/desc/link 字符串",
       "behavior": [
-        "initAdminInfo: 从 Auth.get() 写入 #adminName / #adminHandle",
+        "initAdminInfo: 从 Auth.get() / Auth.ready() 写入 #adminName / #adminHandle",
         "initTheme: 读写 site-theme，prefers-color-scheme 变化时若为 system 实时应用",
-        "initDrawer / initLogout: 抽屉开关；退出清除 site-auth 并跳 /login",
+        "initDrawer / initLogout: 抽屉开关；退出调用 Auth.logout()，成功（含 401）跳 /login，失败 toast 提示不跳转",
         "initViews: 视图切换 dashboard|games|hot|comments|users|settings；pushState /console/?view=…；/console、/console/index.html 归一为 /console/ 并补全 view；popstate 同步；[data-goto] 快捷跳转",
         "loadStore/store: 读取 JSON 合并 localStorage['console-draft']；addGame/updateGame/removeGames/setHotBatch/moveHot/resetStore 均写草稿；normalizeHot 剔除不在 all 的热门",
         "initGamesEvents: 搜索/筛选/分页/全选/行内勾选/热门开关/编辑/删除（确认弹窗）/批量热门与批量删除/导出/重置演示",
         "initGameForm: 新增与编辑校验（名称必填且唯一、作者/简介/链接必填、link 以 http(s):// 或 / 开头、img 留空用占位图），图片实时预览，Ctrl+Enter 提交，Esc 关闭",
         "initHotEvents: 热门上移/下移/移除（确认弹窗）",
         "initExport: 弹窗展示 all/hot JSON 并支持复制（clipboard + 降级 execCommand）",
-        "renderDashboard / renderGames / renderHot / renderSettings: 渲染总览、表格（每页 8 条）、热门列表、站点设置只读信息"
+        "renderDashboard / renderGames / renderHot / renderSettings: 渲染总览（#statUsers / #statComments 固定「–」待后端接口）、表格（每页 8 条）、热门列表、站点设置只读信息"
       ]
     },
     {
@@ -341,9 +349,10 @@
   },
 
   "todo": [
-    "接入主站统一登录态到 #account（头像+用户名 / 未登录显示「登陆」）。",
+    "无后端能力清单见 ooi.md（管理员用户/统计、游戏/热门持久化、评论审核、站点设置保存、消息中心、邮件改绑、通知/身份/设备、头像/背景、论坛等）。",
+    "按 agent/plan.md M2 实现纯前端项：/hot 全部游戏页、/about、全站导航搜索（另行排期）。",
+    "按 agent/plan.md M3 收敛主题模块（window.Theme）与无障碍优化（另行排期）。",
     "补充真实游戏封面与数据，替换 placeholder.svg。",
-    "按 idea.md 实现「全部游戏」板块与单个游戏/用户/评论页面。",
     "部署站 p.galgame.city（PHP 7.4）单独搭建。",
     "后续评论功能用自建 PHP 实现（不采用 Giscus）。"
   ],
@@ -355,7 +364,7 @@
   ],
 
   "handoff": {
-    "read_order": ["README.md", "jjwd/rh.md", "jjwd/jq.md（本文件）", "api/README.md", "docs/main-index.md"],
+    "read_order": ["README.md", "jjwd/rh.md", "jjwd/jq.md（本文件）", "api/README.md", "ooi.md", "docs/main-index.md"],
     "human_version": "jjwd/rh.md",
     "machine_version": "jjwd/jq.md",
     "verification": "PHP 后端：php -S 127.0.0.1:8000 或 python run.py 菜单 2，后访问 http://127.0.0.1:8000/ 检查注册→自动登录→/uc 显示真实资料→退出→邮箱/用户名/UUID 登录；静态预览用 python demo/serve.py（不执行 PHP）"
@@ -406,18 +415,17 @@
     ],
     "admin_bootstrap": "php api/tools/set_role.php <邮箱|用户名|UUID> super_admin（register 默认角色 user）",
     "frontend": {
-      "assets/js/auth.js": "window.Auth：get / setUser / isLoggedIn / isAdmin / isAdminUser / ready / refresh / fetchMe / login(account,password) / register(payload) / logout / updateProfile / changePassword / providers / loginUrl / requireLogin / requireAdmin / safeRedirect；异步守卫给 html 加 .auth-pending 隐藏页面；自动填充公共页面 #account",
-      "login/index.html": "表单 POST /api/auth/login.php；OIDC 启用时显示「使用 Halo 账号登录」",
-      "register/index.html": "新增 昵称（可重复）字段；POST /api/auth/register.php；成功自动登录跳 /uc/",
-      "uc/index.html + uc.js": "真实用户资料（含 UUID 行、角色、注册时间）；资料/改密真实保存；修改邮箱提示暂未开放；退出调用接口",
-      "console.js": "管理员信息/退出接入真实会话；普通用户访问 /console 自动回 /uc/",
+      "assets/js/auth.js": "window.Auth：get / setUser / clearCache / isLoggedIn / isAdmin / isAdminUser / ready / refresh / fetchMe / login(account,password) / register(payload) / logout（成功或 401 清缓存返回 true，其他失败保留登录态返回 false） / updateProfile / changePassword / providers / loginUrl / homeFor / redirectTarget / handleUnauthorized / requireLogin / requireAdmin / safeRedirect；异步守卫给 html 加 .auth-pending 隐藏页面；自动填充公共页面 #account",
+      "login/index.html": "表单 POST /api/auth/login.php；成功后 Auth.redirectTarget(Auth.homeFor(user))（优先 ?redirect= 经 safeRedirect 校验）；已登录访问自动跳转；登录↔注册互链保留 redirect；OIDC 启用时显示「使用 Halo 账号登录」",
+      "register/index.html": "昵称（可重复）字段；POST /api/auth/register.php；成功自动登录并按 redirectTarget / 角色跳转；已登录访问自动跳转；登录↔注册互链保留 redirect",
+      "uc/index.html + uc.js": "真实用户资料（含 UUID 行、角色、注册时间）；资料/改密真实保存，401 统一跳登录；管理中心仅管理员可见；修改邮箱提示暂未开放；退出调用接口并处理失败",
+      "console.js": "管理员信息/退出接入真实会话；普通用户访问 /console 自动回 /uc/；总览用户/评论统计与用户管理不再展示演示数据（空态/待接口）",
       "公共页面": "index / about / bbc / hot / login / register 均引入 auth.js 同步导航账户区"
     },
     "local_run": "run.py（菜单 2 启动 PHP 服务端，菜单 3 启动 demo/serve.py 前端预览，默认端口 8000 可自定义）；或 php -S 127.0.0.1:8000（python demo/serve.py 不执行 PHP，仅静态预览）",
     "known_gaps": [
-      "修改电子邮箱需邮件验证码服务，暂未接入（前端明确提示，不做假修改）",
-      "评论、站点设置写入、/console 用户管理列表仍为演示/占位",
-      "游戏增删改仍为 localStorage 草稿 console-draft"
+      "无后端接口的功能统一登记在 ooi.md：修改电子邮箱（邮件验证码服务）、消息中心、通知配置、身份认证、登录设备、头像/背景、/console 用户管理与统计、游戏/热门持久化、评论审核、站点设置保存、论坛等",
+      "/hot 全部游戏页、/about、导航搜索、主题收敛与无障碍为纯前端待办（见 agent/plan.md M2/M3）"
     ]
   },
 

@@ -58,6 +58,10 @@
       descEl.textContent = desc || '无';
       descEl.classList.toggle('uc-muted', !desc);
     }
+
+    // 仅管理员显示「管理中心」入口（普通用户不再看到会被守卫弹回的入口）
+    var isAdmin = !!(window.Auth && window.Auth.isAdminUser && window.Auth.isAdminUser(user));
+    $all('[data-admin-only]').forEach(function (el) { el.hidden = !isAdmin; });
   }
 
   function initUser() {
@@ -373,8 +377,14 @@
     btn.addEventListener('click', function (e) {
       e.preventDefault();
       if (window.Auth && window.Auth.logout) {
-        window.Auth.logout().then(function () {
-          window.location.href = '/login';
+        window.Auth.logout().then(function (ok) {
+          if (ok) {
+            window.location.href = '/login';
+          } else {
+            toast('退出失败，请稍后重试');
+          }
+        }).catch(function () {
+          toast('退出失败，请稍后重试');
         });
       } else {
         window.location.href = '/login';
@@ -701,6 +711,7 @@
           toast('保存成功');
         }).catch(function (err) {
           if (pSubmit) pSubmit.disabled = false;
+          if (window.Auth && window.Auth.handleUnauthorized && window.Auth.handleUnauthorized(err)) return;
           showMsg(pm, err && err.message ? err.message : '保存失败，请稍后重试');
         });
       });
@@ -710,12 +721,11 @@
     var changeBtn = $('#ucChangeEmailBtn');
     if (changeBtn) {
       changeBtn.addEventListener('click', function () {
-        var cur = $('#ucMail');
         var newMail = $('#ucNewMail');
         var code = $('#ucCode');
         var vpwd = $('#ucVerifyPwd');
         var msg = $('#ucEmailMsg');
-        if (newMail) newMail.value = cur ? cur.value : '';
+        if (newMail) newMail.value = '';
         if (code) code.value = '';
         if (vpwd) vpwd.value = '';
         if (msg) msg.hidden = true;
@@ -796,6 +806,7 @@
           toast('密码修改成功');
         }).catch(function (err) {
           if (qSubmit) qSubmit.disabled = false;
+          if (window.Auth && window.Auth.handleUnauthorized && window.Auth.handleUnauthorized(err)) return;
           showMsg(qm, err && err.message ? err.message : '密码修改失败，请稍后重试');
         });
       });

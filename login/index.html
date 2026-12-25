@@ -9,6 +9,19 @@
   <link rel="stylesheet" href="/assets/css/theme-dark.css" />
   <link rel="stylesheet" href="/assets/css/theme-light.css" />
   <script src="/assets/js/auth.js"></script>
+  <script>
+    // 已登录访问登录页：按角色或 ?redirect= 自动跳转（经 Auth 白名单校验）
+    if (window.Auth) {
+      document.documentElement.classList.add('auth-pending');
+      window.Auth.ready().then(function (user) {
+        if (user) {
+          window.location.replace(window.Auth.redirectTarget(window.Auth.homeFor(user)));
+        } else {
+          document.documentElement.classList.remove('auth-pending');
+        }
+      });
+    }
+  </script>
   <script src="/assets/js/theme.js"></script>
 </head>
 <body>
@@ -93,7 +106,7 @@
 
         <div class="auth-links">
           <span>还没有账号？</span>
-          <a href="/register">注册</a>
+          <a href="/register" id="registerLink">注册</a>
         </div>
       </div>
     </section>
@@ -104,6 +117,13 @@
   <script>
     window.addEventListener('DOMContentLoaded', function () {
       if (window.NavMenu) window.NavMenu.init();
+
+      // 登录 ↔ 注册互链保留 ?redirect=
+      var registerLink = document.getElementById('registerLink');
+      if (registerLink && window.Auth && window.Auth.safeRedirect) {
+        var redirect = window.Auth.safeRedirect('');
+        if (redirect) registerLink.href = '/register?redirect=' + encodeURIComponent(redirect);
+      }
 
       var form = document.getElementById('loginForm');
       var error = document.getElementById('loginError');
@@ -136,8 +156,7 @@
 
           setLoading(true);
           window.Auth.login(u, p).then(function (user) {
-            var isAdmin = user.role === 'super_admin' || user.role === 'admin';
-            window.location.href = window.Auth.safeRedirect(isAdmin ? '/console/' : '/uc/');
+            window.location.href = window.Auth.redirectTarget(window.Auth.homeFor(user));
           }).catch(function (err) {
             setLoading(false);
             show(err && err.message ? err.message : '登录失败，请稍后重试');

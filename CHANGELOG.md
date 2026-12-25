@@ -65,3 +65,14 @@
 
 - `serve.py` 移至 `demo/serve.py`（`ROOT` 改为项目根目录，静态资源与热重载范围不变）。
 - 文档引用同步：`README.md`、`jjwd/rh.md`、`jjwd/jq.md`、`api/README.md`、`CONTRIBUTORS.md`、`demo/*` 中的 `python serve.py` 改为 `python demo/serve.py`（或统一使用 `python run.py`）。
+
+### 2026-12-26 增量（版本号维持 0.1.0）
+
+**前端与现有认证后端接轨（M1）**
+
+- `assets/js/auth.js`：新增 `homeFor(user)`、`redirectTarget(fallback)`（复用 `safeRedirect` 白名单并防止跳回 `/login`、`/register` 造成循环）、`handleUnauthorized(err)`（401 清缓存并跳 `/login?redirect=当前地址`）；`logout()` 改为「服务端注销成功或 401 已失效才清缓存并返回 true，其他失败保留登录态并返回 false」，消除退出失败仍误跳登录的问题。
+- `login/index.html`、`register/index.html`：已登录访问自动按角色 / `?redirect=` 跳转；登录 ↔ 注册互链保留 `?redirect=`；登录成功改用 `redirectTarget(homeFor(user))`；注册成功同样按角色 / redirect 跳转。
+- `assets/js/uc.js`、`uc/index.html`、`assets/css/uc.css`：修改资料 / 修改密码收到 401 时统一跳登录；退出登录失败提示「退出失败，请稍后重试」且不跳转；「管理中心」入口仅管理员显示（`data-admin-only` 默认 hidden）；修改邮箱弹窗打开时新邮箱留空并保持「邮件服务未接入」真实提示；清理 HTML 中静态演示账号兜底值。
+- `assets/js/console.js`、`console/index.html`：移除 `DEMO_USERS_COUNT` 与静态演示用户行；总览注册用户 / 待审评论改为「–」+「待用户统计接口 / 待评论接口」，用户管理改为空态占位；退出登录按成功 / 失败分别处理；管理员名兜底改为「管理员」。
+- 新增根目录 `ooi.md`：登记所有**后端尚未提供接口**的能力（修改邮箱、消息中心、通知配置、身份认证、登录设备、头像/背景、`/console` 用户管理与统计、游戏/热门持久化、评论审核、站点设置保存、论坛等）及前端现状、建议接口契约与优先级；同时列出不依赖后端的纯前端待办（`/hot`、`/about`、导航搜索、主题收敛、无障碍）。
+- 同步文档：`jjwd/rh.md`、`jjwd/jq.md`（修正旧「演示登录 / 静态示例」描述）、`README.md`、`agent/plan.md`（状态更新）、`agent/log.md`（实施记录）。

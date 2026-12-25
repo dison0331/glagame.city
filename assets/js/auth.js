@@ -175,11 +175,22 @@
   }
 
   function logout() {
-    clearCache();
-    mePromise = Promise.resolve(null);
+    // 先在服务端销毁会话，成功（或会话本已失效 401）才清缓存；
+    // 其他失败保留登录态并返回 false，由调用方提示，避免「假退出」。
     return request('/auth/logout.php', { method: 'POST', body: {} })
-      .then(function () { return true; })
-      .catch(function () { return false; });
+      .then(function () {
+        clearCache();
+        mePromise = Promise.resolve(null);
+        return true;
+      })
+      .catch(function (err) {
+        if (err && Number(err.status) === 401) {
+          clearCache();
+          mePromise = Promise.resolve(null);
+          return true;
+        }
+        return false;
+      });
   }
 
   function updateProfile(payload) {
@@ -211,6 +222,41 @@
   function loginUrl() {
     var back = window.location.pathname + window.location.search;
     return '/login?redirect=' + encodeURIComponent(back);
+  }
+
+  /**
+   * 角色默认落点：管理员 → /console/，普通用户 → /uc/。
+   */
+  function homeFor(user) {
+    return isAdminUser(user) ? '/console/' : '/uc/';
+  }
+
+  /**
+   * 登录 / 已登录跳转目标：优先 ?redirect=（经 safeRedirect 白名单校验），
+   * 否则用 fallback；若 redirect 指向登录 / 注册页本身则回退 fallback，防止循环跳转。
+   */
+  function redirectTarget(fallback) {
+    var fb = (fallback === undefined) ? '/uc/' : fallback;
+    var target = safeRedirect(fb);
+    try {
+      var u = new URL(target, window.location.origin);
+      if (u.origin === window.location.origin && /^\/(login|register)\/?$/i.test(u.pathname)) {
+        return fb;
+      }
+    } catch (e) { /* 忽略 */ }
+    return target;
+  }
+
+  /**
+   * 统一处理接口 401（会话过期 / 已失效）：清缓存并跳登录页（带当前地址）。
+   * 返回 true 表示已处理（调用方不必再显示行内错误）。
+   */
+  function handleUnauthorized(err) {
+    if (!err || Number(err.status) !== 401) return false;
+    clearCache();
+    mePromise = Promise.resolve(null);
+    window.location.replace(loginUrl());
+    return true;
   }
 
   function setPending(on) {
@@ -341,6 +387,9 @@
     changePassword: changePassword,
     providers: providers,
     loginUrl: loginUrl,
+    homeFor: homeFor,
+    redirectTarget: redirectTarget,
+    handleUnauthorized: handleUnauthorized,
     requireLogin: requireLogin,
     requireAdmin: requireAdmin,
     safeRedirect: safeRedirect

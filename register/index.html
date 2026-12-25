@@ -9,6 +9,19 @@
   <link rel="stylesheet" href="/assets/css/theme-dark.css" />
   <link rel="stylesheet" href="/assets/css/theme-light.css" />
   <script src="/assets/js/auth.js"></script>
+  <script>
+    // 已登录访问注册页：按角色或 ?redirect= 自动跳转（经 Auth 白名单校验）
+    if (window.Auth) {
+      document.documentElement.classList.add('auth-pending');
+      window.Auth.ready().then(function (user) {
+        if (user) {
+          window.location.replace(window.Auth.redirectTarget(window.Auth.homeFor(user)));
+        } else {
+          document.documentElement.classList.remove('auth-pending');
+        }
+      });
+    }
+  </script>
   <script src="/assets/js/theme.js"></script>
 </head>
 <body>
@@ -109,7 +122,7 @@
 
         <div class="auth-links">
           <span>已有账号？</span>
-          <a href="/login">登录</a>
+          <a href="/login" id="loginLink">登录</a>
         </div>
       </div>
     </section>
@@ -120,6 +133,13 @@
   <script>
     window.addEventListener('DOMContentLoaded', function () {
       if (window.NavMenu) window.NavMenu.init();
+
+      // 注册 ↔ 登录互链保留 ?redirect=
+      var loginLink = document.getElementById('loginLink');
+      if (loginLink && window.Auth && window.Auth.safeRedirect) {
+        var redirect = window.Auth.safeRedirect('');
+        if (redirect) loginLink.href = '/login?redirect=' + encodeURIComponent(redirect);
+      }
 
       var form = document.getElementById('registerForm');
       var error = document.getElementById('registerError');
@@ -182,9 +202,9 @@
             email: m,
             password: p,
             password2: p2
-          }).then(function () {
-            // 注册成功已自动登录，进入个人中心
-            window.location.href = window.Auth.safeRedirect('/uc/');
+          }).then(function (user) {
+            // 注册成功已自动登录，按角色 / redirect 进入
+            window.location.href = window.Auth.redirectTarget(window.Auth.homeFor(user));
           }).catch(function (err) {
             setLoading(false);
             show(err && err.message ? err.message : '注册失败，请稍后重试');
