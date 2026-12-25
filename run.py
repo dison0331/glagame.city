@@ -8,14 +8,14 @@
 菜单：
     1. 检查 PHP 环境(调用 demo/check-php/ 下的平台脚本)
     2. 启动 PHP 服务端(php -S,含 /api/ 后端；默认端口 8000,可自定义)
-    3. 启动前端预览(demo/serve.py,仅静态预览 + 热重载，不执行 PHP;默认端口 8000,可自定义)
+    3. 启动前端预览(demo/serve.py,仅静态预览 + 热重载,不执行 PHP;默认端口 8000,可自定义)
     4. 查看运行中的服务端
     5. 终止所有运行中的服务端
-    6. 停止指定服务端（按 PID）
+    6. 停止指定服务端(按 PID)
     0. 退出
 
-运行状态（PID 记录、日志）存放在 demo/run/（已被 demo/.gitignore 的 run/** 忽略）。
-仅使用 Python 标准库，要求 Python 3.8+。
+运行状态(PID 记录、日志)存放在 demo/run/(已被 demo/.gitignore 的 run/** 忽略)。
+仅使用 Python 标准库,要求 Python 3.8+。
 """
 import glob
 import json
@@ -60,7 +60,7 @@ def os_label():
 
 
 def find_php():
-    """查找 php 可执行文件：PATH 优先，其次常见安装位置。"""
+    """查找 php 可执行文件：PATH 优先,其次常见安装位置。"""
     exe = shutil.which("php")
     if exe:
         return exe
@@ -116,14 +116,7 @@ def ask_port(default=DEFAULT_PORT):
             port = int(raw)
             if 1 <= port <= 65535:
                 return port
-        print("端口无效，请输入 1-65535 之间的整数。")
-
-
-def wait_enter():
-    try:
-        input("\n按回车返回菜单...")
-    except (EOFError, KeyboardInterrupt):
-        pass
+        print("端口无效,请输入 1-65535 之间的整数。")
 
 
 def is_pid_alive(pid):
@@ -166,7 +159,7 @@ def state_path(pid):
 
 
 def load_active_states():
-    """读取 PID 状态文件，清理已退出进程的残留。"""
+    """读取 PID 状态文件,清理已退出进程的残留。"""
     states = []
     if not RUN_DIR.is_dir():
         return states
@@ -246,45 +239,51 @@ def scan_dev_processes():
         ps = shutil.which("powershell") or shutil.which("powershell.exe")
         if not ps:
             return results
-        script = (
-            "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; "
-            "Get-CimInstance Win32_Process | "
-            "Where-Object { $_.Name -match '^(php|python|pythonw|py)(\\.exe)?$' } | "
-            "Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress"
-        )
+        # 提示放到扫描前,避免用户把这段时间当成“卡死”
+        print("正在扫描运行中的进程...", end="", flush=True)
         try:
-            cp = subprocess.run(
-                [ps, "-NoProfile", "-NonInteractive", "-Command", script],
-                capture_output=True, text=True, encoding="utf-8", errors="replace",
-                timeout=15,
+            # 用 -Filter 在 CIM 层先按进程名过滤,避免“全量取再 Where-Object”的开销
+            script = (
+                "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; "
+                "Get-CimInstance Win32_Process -Filter "
+                "\"Name='php.exe' OR Name='python.exe' OR Name='pythonw.exe' OR Name='py.exe'\" | "
+                "Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress"
             )
-        except Exception:
+            try:
+                cp = subprocess.run(
+                    [ps, "-NoProfile", "-NonInteractive", "-Command", script],
+                    capture_output=True, text=True, encoding="utf-8", errors="replace",
+                    timeout=5,
+                )
+            except Exception:
+                return results
+            raw = (cp.stdout or "").strip()
+            if not raw:
+                return results
+            try:
+                data = json.loads(raw)
+            except Exception:
+                return results
+            if isinstance(data, dict):
+                data = [data]
+            for row in data:
+                if not isinstance(row, dict):
+                    continue
+                pid = row.get("ProcessId")
+                cmdline = row.get("CommandLine") or ""
+                kind = classify_cmdline(cmdline)
+                if not kind or not isinstance(pid, int) or pid == os.getpid():
+                    continue
+                results.append({
+                    "pid": pid,
+                    "kind": kind,
+                    "port": extract_port(cmdline, kind),
+                    "cmdline": cmdline,
+                    "source": "scan",
+                })
             return results
-        raw = (cp.stdout or "").strip()
-        if not raw:
-            return results
-        try:
-            data = json.loads(raw)
-        except Exception:
-            return results
-        if isinstance(data, dict):
-            data = [data]
-        for row in data:
-            if not isinstance(row, dict):
-                continue
-            pid = row.get("ProcessId")
-            cmdline = row.get("CommandLine") or ""
-            kind = classify_cmdline(cmdline)
-            if not kind or not isinstance(pid, int) or pid == os.getpid():
-                continue
-            results.append({
-                "pid": pid,
-                "kind": kind,
-                "port": extract_port(cmdline, kind),
-                "cmdline": cmdline,
-                "source": "scan",
-            })
-        return results
+        finally:
+            print("", flush=True)  # 结束“正在扫描...”提示行
 
     # POSIX: Linux / macOS
     try:
@@ -319,7 +318,7 @@ def scan_dev_processes():
 
 
 def all_servers():
-    """合并已跟踪服务(含停止权限标记)与扫描发现的服务，按 PID 去重。"""
+    """合并已跟踪服务(含停止权限标记)与扫描发现的服务,按 PID 去重。"""
     targets = []
     seen = set()
     for st in load_active_states():
@@ -350,7 +349,7 @@ def all_servers():
 # 启动 / 终止
 # --------------------------------------------------------------------------
 def start_background(kind, cmd, port):
-    """后台启动服务并写入 PID 状态文件。成功返回 state dict，失败返回 None。"""
+    """后台启动服务并写入 PID 状态文件。成功返回 state dict,失败返回 None。"""
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     log_path = LOG_DIR / ("%s-%d.log" % (kind, port))
     log_file = open(str(log_path), "wb")
@@ -406,12 +405,12 @@ def start_background(kind, cmd, port):
         RUN_DIR.mkdir(parents=True, exist_ok=True)
         state_path(proc.pid).write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     except OSError as exc:
-        print("警告：状态文件写入失败(%s)，服务仍在运行，可用“查看运行中的服务端”识别。" % exc)
+        print("警告：状态文件写入失败(%s),服务仍在运行,可用“查看运行中的服务端”识别。" % exc)
     return state
 
 
 def kill_pid(pid, process_group=False):
-    """终止单个进程；Windows 用 taskkill /T /F，POSIX 先 TERM 再 KILL。"""
+    """终止单个进程；Windows 用 taskkill /T /F,POSIX 先 TERM 再 KILL。"""
     if not is_pid_alive(pid):
         return True
     if IS_WIN:
@@ -432,7 +431,7 @@ def kill_pid(pid, process_group=False):
     def send(sig):
         try:
             if process_group:
-                # getattr 兼容：os.killpg 仅 POSIX 存在，避免 Windows 静态检查报错
+                # getattr 兼容：os.killpg 仅 POSIX 存在,避免 Windows 静态检查报错
                 killpg = getattr(os, "killpg", None)
                 if killpg is not None:
                     killpg(pid, sig)
@@ -479,7 +478,7 @@ def action_check_php():
             return
         ps = shutil.which("powershell") or shutil.which("powershell.exe")
         if not ps:
-            print("未找到 PowerShell，无法自动执行。可手动双击：%s" % (CHECK_DIR / "check-php.bat"))
+            print("未找到 PowerShell,无法自动执行。可手动双击：%s" % (CHECK_DIR / "check-php.bat"))
             return
         cmd = [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)]
     else:
@@ -489,7 +488,7 @@ def action_check_php():
             return
         bash = shutil.which("bash")
         if not bash:
-            print("未找到 bash，无法执行：%s" % script)
+            print("未找到 bash,无法执行：%s" % script)
             return
         cmd = [bash, str(script)]
 
@@ -502,7 +501,7 @@ def action_check_php():
     if cp.returncode == 0:
         print("检测完成：PHP 环境可用(退出码 0)。")
     elif cp.returncode == 1:
-        print("检测完成：存在未通过项，请按上方提示修复后重试(退出码 1)。")
+        print("检测完成：存在未通过项,请按上方提示修复后重试(退出码 1)。")
     else:
         print("检测脚本异常结束(退出码 %s)。" % cp.returncode)
 
@@ -512,12 +511,12 @@ def action_start_php():
     php = find_php()
     if not php:
         print("未找到 php 可执行文件。")
-        print("请先执行菜单 1 检查环境，或参考 demo/php-install.md 安装 PHP 7.4+。")
+        print("请先执行菜单 1 检查环境,或参考 demo/php-install.md 安装 PHP 7.4+。")
         return
     print("PHP：%s" % php)
     port = ask_port(DEFAULT_PORT)
     if port_in_use(port):
-        print("端口 %d 已被占用，请换一个端口(可用菜单 4 查看已有服务端)。" % port)
+        print("端口 %d 已被占用,请换一个端口(可用菜单 4 查看已有服务端)。" % port)
         return
     cmd = [php, "-S", "%s:%d" % (HOST, port), "-t", str(ROOT)]
     print("正在启动：%s" % " ".join(cmd))
@@ -534,13 +533,13 @@ def action_start_php():
 
 
 def action_start_preview():
-    print("\n>>> 启动前端预览(demo/serve.py，无后端服务)")
+    print("\n>>> 启动前端预览(demo/serve.py,无后端服务)")
     if not SERVE_PY.is_file():
         print("未找到 %s" % SERVE_PY)
         return
     port = ask_port(DEFAULT_PORT)
     if port_in_use(port):
-        print("端口 %d 已被占用，请换一个端口(可用菜单 4 查看已有服务端)。" % port)
+        print("端口 %d 已被占用,请换一个端口(可用菜单 4 查看已有服务端)。" % port)
         return
     cmd = [sys.executable, str(SERVE_PY), str(port)]
     print("正在启动：%s" % " ".join(cmd))
@@ -552,7 +551,7 @@ def action_start_preview():
     print("  PID      : %d" % state["pid"])
     print("  地址     : %s" % state["url"])
     print("  日志     : %s" % state["log"])
-    print("  说明     : 仅静态预览 + 自动热重载，不执行 PHP；注册/登录等后端接口不可用")
+    print("  说明     : 仅静态预览 + 自动热重载,不执行 PHP；注册/登录等后端接口不可用")
     print("  停止方式 : 菜单 5(终止所有服务端)")
 
 
@@ -574,7 +573,7 @@ def action_list_servers():
         print("")
         print("  [%d] %s / PID %s / %s" % (i, kind_label(s.get("kind")), s["pid"], alive and "运行中" or "已退出"))
         print("      地址 : %s" % url)
-        print("      %s，%s" % (src, listen))
+        print("      %s,%s" % (src, listen))
         if s.get("startedAt"):
             print("      启动 : %s" % s["startedAt"])
         if s.get("log"):
@@ -598,7 +597,7 @@ def action_stop_all():
         port_info = ("端口 %s" % s.get("port")) if s.get("port") else "端口未知"
         print("  - PID %s | %s | %s | %s" % (s["pid"], kind_label(s.get("kind")), port_info, s.get("source")))
     try:
-        answer = input("确认终止？[y/N]: ").strip().lower()
+        answer = input("确认终止?[y/N](默认:N): ").strip().lower()
     except (EOFError, KeyboardInterrupt):
         print("\n已取消。")
         return
@@ -613,7 +612,7 @@ def action_stop_all():
         if ok:
             print("  [已终止] PID %s (%s)" % (pid, kind_label(s.get("kind"))))
         else:
-            print("  [失败]   PID %s (%s) 无法终止，可能权限不足或进程已变化" % (pid, kind_label(s.get("kind"))))
+            print("  [失败]   PID %s (%s) 无法终止,可能权限不足或进程已变化" % (pid, kind_label(s.get("kind"))))
             failed.append(pid)
         if not is_pid_alive(pid):
             remove_state(pid)
@@ -626,7 +625,7 @@ def action_stop_all():
 
 
 def action_stop_pid():
-    print("\n>>> 停止指定服务端（按 PID）")
+    print("\n>>> 停止指定服务端(按 PID)")
     servers = all_servers()
     if not servers:
         print("当前没有运行中的服务端。")
@@ -636,7 +635,7 @@ def action_stop_pid():
         port_info = ("端口 %s" % s.get("port")) if s.get("port") else "端口未知"
         print("  - PID %s | %s | %s | %s" % (s["pid"], kind_label(s.get("kind")), port_info, s.get("source")))
     try:
-        raw = input("请输入要停止的 PID（直接回车取消）: ").strip()
+        raw = input("请输入要停止的 PID(直接回车取消): ").strip()
     except (EOFError, KeyboardInterrupt):
         print("\n已取消。")
         return
@@ -644,7 +643,7 @@ def action_stop_pid():
         print("已取消。")
         return
     if not raw.isdigit():
-        print("PID 无效，请输入数字。")
+        print("PID 无效,请输入数字。")
         return
     pid = int(raw)
     target = None
@@ -653,11 +652,13 @@ def action_stop_pid():
             target = s
             break
     if not target:
-        print("未找到 PID %d 对应的运行中服务端（可用菜单 4 查看列表）。" % pid)
+        print("未找到 PID %d 对应的运行中服务端(可用菜单 4 查看列表)。" % pid)
         return
     port_info = ("端口 %s" % target.get("port")) if target.get("port") else "端口未知"
     try:
-        answer = input("确认停止 PID %d（%s，%s）？[y/N]: " % (pid, kind_label(target.get("kind")), port_info)).strip().lower()
+        prompt = "确认停止 PID %d(%s,%s) ?[y/N](默认:N): " % (
+            pid, kind_label(target.get("kind")), port_info)
+        answer = input(prompt).strip().lower()
     except (EOFError, KeyboardInterrupt):
         print("\n已取消。")
         return
@@ -669,7 +670,7 @@ def action_stop_pid():
         remove_state(pid)
         print("  [已终止] PID %d (%s)" % (pid, kind_label(target.get("kind"))))
     else:
-        print("  [失败]   PID %d (%s) 无法终止，可能权限不足或进程已变化" % (pid, kind_label(target.get("kind"))))
+        print("  [失败]   PID %d (%s) 无法终止,可能权限不足或进程已变化" % (pid, kind_label(target.get("kind"))))
 
 
 # --------------------------------------------------------------------------
@@ -686,47 +687,157 @@ def print_banner():
     print("=" * 60)
 
 
+def print_menu():
+    print("")
+    print("请选择操作：")
+    print("  1. 检查 PHP 环境")
+    print("  2. 启动 PHP 服务端(含后端 API,可自定义端口)")
+    print("  3. 启动前端预览(demo/serve.py,无后端服务,可自定义端口)")
+    print("  4. 查看运行中的服务端")
+    print("  5. 终止所有运行中的服务端")
+    print("  6. 停止指定服务端(按 PID)")
+    print("  0. 退出")
+
+
+def run_action(choice):
+    if choice == "1":
+        action_check_php()
+    elif choice == "2":
+        action_start_php()
+    elif choice == "3":
+        action_start_preview()
+    elif choice == "4":
+        action_list_servers()
+    elif choice == "5":
+        action_stop_all()
+    elif choice == "6":
+        action_stop_pid()
+
+
+# 各操作“将要发生什么”的一句话说明,用于连续操作时的执行前确认
+ACTION_DESC = {
+    "1": "检查 PHP 环境(运行 demo/check-php 下的平台检测脚本)",
+    "2": "启动 PHP 服务端(php -S,含 /api/ 后端,会先询问端口)",
+    "3": "启动前端预览(demo/serve.py,仅静态预览+自动热重载,不执行 PHP,会先询问端口)",
+    "4": "查看运行中的服务端(列出 PHP 服务端/前端预览进程及其端口)",
+    "5": "终止所有运行中的服务端(执行时还会再要一次 y/N 确认)",
+    "6": "停止指定服务端(先列出进程,再让你输入要停止的 PID)",
+}
+
+
+def confirm_action(choice):
+    """连续操作时,先说明将执行的内容,再让用户确认(默认执行)。"""
+    print("  即将执行：%s" % ACTION_DESC.get(choice, "未知操作"))
+    try:
+        answer = input("  确认执行?[Y/n](默认:Y): ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print("\n已取消。")
+        return False
+    return answer in ("", "y", "yes")
+
+
+def parse_cli(argv):
+    """解析命令行参数，返回 (codes, err)。err 为 None 表示成功，'HELP' 表示求助。"""
+    codes = []
+    for arg in argv:
+        if arg in ("-h", "--help"):
+            return None, "HELP"
+        token = arg[1:] if arg.startswith("-") else arg
+        if not token.isdigit():
+            return None, "无法识别的参数：%s" % arg
+        num = int(token)
+        if not (0 <= num <= 6):
+            return None, "操作编号超出范围(0-6)：%s" % arg
+        codes.append(str(num))
+    return codes, None
+
+
+def print_usage():
+    print("用法：")
+    print("  python run.py               进入交互菜单")
+    print("  python run.py -1 -4 ...     按顺序直接执行指定操作(编号 1-6，0 结束)")
+
+
+def run_cli(codes):
+    """按顺序直接执行给定的操作编号，执行完退出(不进入交互菜单)。"""
+    print_banner()
+    rc = 0
+    for code in codes:
+        if code == "0":
+            break
+        print("")
+        try:
+            run_action(code)
+        except KeyboardInterrupt:
+            print("\n操作已取消，已停止后续操作。")
+            return 130
+        except Exception as exc:
+            print("操作异常：%s" % exc)
+            rc = 1
+    return rc
+
+
 def main():
+    argv = sys.argv[1:]
+    if argv:
+        codes, err = parse_cli(argv)
+        if err == "HELP":
+            print_usage()
+            return 0
+        if err:
+            print(err)
+            print_usage()
+            return 2
+        return run_cli(codes)
+
     print_banner()
     while True:
-        print("")
-        print("请选择操作：")
-        print("  1. 检查 PHP 环境")
-        print("  2. 启动 PHP 服务端(含后端 API，可自定义端口)")
-        print("  3. 启动前端预览(demo/serve.py，无后端服务，可自定义端口)")
-        print("  4. 查看运行中的服务端")
-        print("  5. 终止所有运行中的服务端")
-        print("  6. 停止指定服务端（按 PID）")
-        print("  0. 退出")
+        print_menu()
         try:
             choice = input("输入编号后回车: ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\n已退出。")
             return 0
-        if choice == "0" or choice.lower() == "q":
-            print("已退出。")
-            return 0
-        try:
-            if choice == "1":
-                action_check_php()
-            elif choice == "2":
-                action_start_php()
-            elif choice == "3":
-                action_start_preview()
-            elif choice == "4":
-                action_list_servers()
-            elif choice == "5":
-                action_stop_all()
-            elif choice == "6":
-                action_stop_pid()
-            else:
-                print("无效编号，请输入 0-6。")
-                continue
-        except KeyboardInterrupt:
-            print("\n操作已取消，返回菜单。")
-        except Exception as exc:
-            print("操作异常：%s" % exc)
-        wait_enter()
+
+        # 首次菜单选择直接执行；之后“输入下一个操作编号”得到的操作,先说明内容并确认
+        need_confirm = False
+        while True:
+            if choice == "0" or choice.lower() == "q":
+                print("已退出。")
+                return 0
+            if choice not in ("1", "2", "3", "4", "5", "6"):
+                print("无效编号,请输入 0-6。")
+                break
+            if need_confirm and not confirm_action(choice):
+                print("已取消,返回菜单。")
+                break
+            try:
+                run_action(choice)
+            except KeyboardInterrupt:
+                print("\n操作已取消,返回菜单。")
+                break
+            except Exception as exc:
+                print("操作异常：%s" % exc)
+            next_input = None
+            while True:
+                try:
+                    nxt = input("\n输入下一个操作编号: ").strip()
+                except EOFError:
+                    print("\n已退出。")
+                    return 0
+                except KeyboardInterrupt:
+                    print("\n已返回菜单。")
+                    next_input = ""
+                    break
+                if nxt == "0":
+                    print("此处不允许输入 0;如需退出,请直接回车返回菜单后再选择 0。")
+                    continue
+                next_input = nxt
+                break
+            if next_input == "":
+                break
+            choice = next_input
+            need_confirm = True
 
 
 if __name__ == "__main__":
