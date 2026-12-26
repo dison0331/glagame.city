@@ -10,6 +10,7 @@
 - **运行期配置**：新增 `api/lib/toml.php`、`api/lib/settings.php`，配置落盘 `api/storage/settings.toml`（权限 0600，已 gitignore），默认提供邮箱后缀白名单、SMTP、验证码频控、2FA 与风控默认值。
 - **邮箱后缀白名单**：普通注册仅允许后台配置的后缀（默认 `gmail.com`、`qq.com`、`163.com`、`126.com`）；`api/auth/public-config.php` 向注册页提供公开配置；管理员创建用户绕过白名单。
 - **SMTP 与邮箱验证码**：新增 `api/lib/mailer.php`、`api/lib/email_code.php`、`api/auth/email_code.php`；支持 SSL/TLS/明文 SMTP、`AUTH LOGIN/PLAIN`、中文邮件；验证码 bcrypt 存储、有效期与错误次数限制、新申请作废旧码；后台可配置 SMTP 并发起测试邮件。
+- **邮件格式**：`gc_smtp_send()` 支持 `multipart/alternative`（纯文本兜底 + HTML）；HTML 模板复用 `docs/mail rev.html` 的版式与占位符（`{{code}}` / `{{email}}` / `{{minutes}}` / `{{type}}` / `{{site_name}}` / `{{site_url}}`），注册、2FA 与 SMTP 测试邮件统一使用。
 - **验证码频控与自动封禁**：按 IP 统计窗口内申请次数（默认 10 分钟 10 次），超限返回 429、自动临时封禁 IP 30 分钟（可在后台修改）并写入风控日志。
 - **风控面板**：新增 `api/lib/risk.php`、`api/admin/risk.php`；支持 IP 永久/临时黑名单添加移除、封禁拦截、风控事件日志查看；管理员账号可在封禁 IP 下登录后台进行解封；`/console` 新增「风控」视图。
 - **2FA**：新增 `api/lib/totp.php`、`api/auth/two_factor.php`、`api/auth/two_factor_login.php`；支持 TOTP（身份验证器）与邮箱验证码两种方式；新设备登录需二次验证，受信任设备下次登录免验证。

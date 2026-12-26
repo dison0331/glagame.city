@@ -498,6 +498,7 @@
       "endpoint": "POST /api/auth/email_code.php { email, purpose:'register' }",
       "verify_usage": "register.php 的 code 字段；login_2fa 由 two_factor_login.php 校验",
       "storage": "gc_email_codes（bcrypt 哈希、过期时间、尝试次数、used_at）",
+      "html_template": "docs/mail rev.html（multipart/alternative：text/plain + text/html；占位符 code/email/minutes/type/site_name/site_url；SMTP 测试邮件也使用同一模板）",
       "ttl_minutes": 10,
       "max_attempts": 5,
       "rate_limit": "按 IP 统计窗口内 email_code_request 事件；默认 10 分钟 10 次，第 11 次返回 429 email_code_rate_limited 并自动临时封禁 30 分钟 + 风控日志",

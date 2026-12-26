@@ -10,6 +10,8 @@ declare(strict_types=1);
 
 $config = [
     'site' => [
+        // 站点名称（用于邮件模板 {{site_name}}）
+        'name' => '雾港·纸月',
         // 站点对外地址（含协议、不含结尾斜杠）；留空则按当前请求自动推导
         // 例：https://galgame.city
         'base_url' => getenv('GC_BASE_URL') ?: '',

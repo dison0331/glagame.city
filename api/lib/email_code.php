@@ -128,10 +128,12 @@ function gc_email_code_request(string $email, string $purpose = 'register', ?str
         gc_fail('验证码生成失败，请稍后重试', 500, 'email_code_save_failed');
     }
 
-    // 3) 发送邮件
+    // 3) 发送邮件（HTML 使用 docs/mail rev.html 模板，另附纯文本兜底）
     list($subject, $body) = gc_email_code_subject_body($purpose, $code, $ttlMinutes);
+    $htmlType = $purpose === 'login_2fa' ? '登录' : '注册';
+    $html = gc_mail_render_code_html($code, $email, $ttlMinutes, $htmlType);
     try {
-        gc_smtp_send($email, $subject, $body);
+        gc_smtp_send($email, $subject, $body, $html);
     } catch (Throwable $e) {
         error_log('[gc-email-code] SMTP 发送失败：' . $e->getMessage());
         gc_risk_log('email_code_send_failed', 'purpose=' . $purpose . ';email=' . gc_mask_email($email) . ';err=' . mb_substr($e->getMessage(), 0, 120, 'UTF-8'), $ip);
