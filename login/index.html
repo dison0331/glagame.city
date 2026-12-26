@@ -100,11 +100,25 @@
           <button class="btn btn-primary btn-block" type="submit">登录</button>
         </form>
 
+        <!-- 登录二次验证（2FA 随机码 / 邮箱验证码） -->
+        <form class="auth-form" id="twoFactorForm" hidden novalidate>
+          <p class="auth-2fa-text" id="twoFactorText">请输入二次验证码</p>
+          <div class="field">
+            <label class="field-label" for="twoFactorCode">二次验证码</label>
+            <input class="field-input" id="twoFactorCode" name="code" type="text" inputmode="numeric"
+              autocomplete="one-time-code" maxlength="6" placeholder="请输入 6 位数字验证码" />
+          </div>
+          <p class="field-error" id="twoFactorError" hidden></p>
+          <button class="btn btn-primary btn-block" id="twoFactorSubmit" type="submit">验证并登录</button>
+          <button class="btn auth-oidc-btn" id="twoFactorResend" type="button" hidden>重新发送邮箱验证码</button>
+          <button class="btn auth-oidc-btn" id="twoFactorBack" type="button">返回登录</button>
+        </form>
+
         <!-- 第三方登录（OIDC 预留：接入 halo-plugin-oidc-server 后显示） -->
         <div class="auth-divider" id="authOidcDivider" hidden><span>或</span></div>
         <button class="btn auth-oidc-btn" id="oidcLoginBtn" type="button" hidden>使用 Halo 账号登录</button>
 
-        <div class="auth-links">
+        <div class="auth-links" id="authLinks">
           <span>还没有账号？</span>
           <a href="/register" id="registerLink">注册</a>
         </div>
@@ -130,6 +144,17 @@
       var username = document.getElementById('username');
       var password = document.getElementById('password');
       var submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+      var authLinks = document.getElementById('authLinks');
+
+      var twoFactorForm = document.getElementById('twoFactorForm');
+      var twoFactorCode = document.getElementById('twoFactorCode');
+      var twoFactorError = document.getElementById('twoFactorError');
+      var twoFactorText = document.getElementById('twoFactorText');
+      var twoFactorSubmit = document.getElementById('twoFactorSubmit');
+      var twoFactorResend = document.getElementById('twoFactorResend');
+      var twoFactorBack = document.getElementById('twoFactorBack');
+      var pending2fa = null;
+      var resendTimer = null;
 
       function show(msg) {
         error.textContent = msg;
@@ -140,6 +165,39 @@
         if (!submitBtn) return;
         submitBtn.disabled = !!on;
         submitBtn.textContent = on ? '登录中…' : '登录';
+      }
+
+      function show2faError(msg) {
+        if (!twoFactorError) return;
+        twoFactorError.textContent = msg;
+        twoFactorError.hidden = false;
+      }
+
+      function set2faLoading(on) {
+        if (!twoFactorSubmit) return;
+        twoFactorSubmit.disabled = !!on;
+        twoFactorSubmit.textContent = on ? '验证中…' : '验证并登录';
+      }
+
+      function showTwoFactorPanel(info) {
+        pending2fa = info || {};
+        if (form) form.hidden = true;
+        if (authLinks) authLinks.hidden = true;
+        var oidcBtnEl = document.getElementById('oidcLoginBtn');
+        var oidcDivEl = document.getElementById('authOidcDivider');
+        if (oidcBtnEl) oidcBtnEl.hidden = true;
+        if (oidcDivEl) oidcDivEl.hidden = true;
+        if (!twoFactorForm) return;
+        twoFactorForm.hidden = false;
+        if (twoFactorError) twoFactorError.hidden = true;
+        if (twoFactorCode) twoFactorCode.value = '';
+        if (twoFactorResend) twoFactorResend.hidden = pending2fa.method !== 'email';
+        if (twoFactorText) {
+          twoFactorText.textContent = pending2fa.method === 'email'
+            ? ('验证码已发送至 ' + (pending2fa.email || '你的邮箱') + '，请输入 6 位验证码。')
+            : '请输入身份验证器（TOTP）中的 6 位验证码。';
+        }
+        if (twoFactorCode) twoFactorCode.focus();
       }
 
       if (form) {
@@ -155,12 +213,89 @@
           if (!window.Auth) { show('认证模块加载失败，请刷新页面重试'); return; }
 
           setLoading(true);
-          window.Auth.login(u, p).then(function (user) {
-            window.location.href = window.Auth.redirectTarget(window.Auth.homeFor(user));
+          window.Auth.login(u, p).then(function (res) {
+            setLoading(false);
+            if (res && res.requires2fa) {
+              showTwoFactorPanel(res);
+              return;
+            }
+            window.location.href = window.Auth.redirectTarget(window.Auth.homeFor(res));
           }).catch(function (err) {
             setLoading(false);
             show(err && err.message ? err.message : '登录失败，请稍后重试');
           });
+        });
+      }
+
+      if (twoFactorForm) {
+        twoFactorForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (twoFactorError) twoFactorError.hidden = true;
+          var code = twoFactorCode ? (twoFactorCode.value || '').trim() : '';
+          if (!/^\d{6}$/.test(code)) {
+            show2faError('请输入 6 位数字验证码');
+            if (twoFactorCode) twoFactorCode.focus();
+            return;
+          }
+          if (!window.Auth || !window.Auth.verifyTwoFactor) {
+            show2faError('认证模块不可用，请刷新页面重试');
+            return;
+          }
+          set2faLoading(true);
+          window.Auth.verifyTwoFactor(code).then(function (user) {
+            set2faLoading(false);
+            window.location.href = window.Auth.redirectTarget(window.Auth.homeFor(user));
+          }).catch(function (err) {
+            set2faLoading(false);
+            show2faError(err && err.message ? err.message : '验证失败，请稍后重试');
+          });
+        });
+      }
+
+      if (twoFactorResend) {
+        twoFactorResend.addEventListener('click', function () {
+          if (!window.Auth || !window.Auth.sendTwoFactorEmail) return;
+          twoFactorResend.disabled = true;
+          window.Auth.sendTwoFactorEmail().then(function (data) {
+            if (twoFactorText) {
+              twoFactorText.textContent = '验证码已重新发送至 ' + ((data && data.email) || (pending2fa && pending2fa.email) || '你的邮箱') + '，请输入 6 位验证码。';
+            }
+            var left = 60;
+            twoFactorResend.textContent = '重新发送 (' + left + 's)';
+            clearInterval(resendTimer);
+            resendTimer = setInterval(function () {
+              left -= 1;
+              if (left <= 0) {
+                clearInterval(resendTimer);
+                resendTimer = null;
+                twoFactorResend.disabled = false;
+                twoFactorResend.textContent = '重新发送邮箱验证码';
+              } else {
+                twoFactorResend.textContent = '重新发送 (' + left + 's)';
+              }
+            }, 1000);
+          }).catch(function (err) {
+            twoFactorResend.disabled = false;
+            show2faError(err && err.message ? err.message : '发送失败，请稍后重试');
+          });
+        });
+      }
+
+      if (twoFactorBack) {
+        twoFactorBack.addEventListener('click', function () {
+          pending2fa = null;
+          clearInterval(resendTimer);
+          resendTimer = null;
+          if (twoFactorForm) twoFactorForm.hidden = true;
+          if (form) form.hidden = false;
+          if (authLinks) authLinks.hidden = false;
+          var oidcBtnEl = document.getElementById('oidcLoginBtn');
+          var oidcDivEl = document.getElementById('authOidcDivider');
+          if (oidcBtnEl && oidcBtnEl.getAttribute('data-login-url')) {
+            oidcBtnEl.hidden = false;
+            if (oidcDivEl) oidcDivEl.hidden = false;
+          }
+          error.hidden = true;
         });
       }
 

@@ -189,19 +189,74 @@
           </div>
         </section>
 
-        <!-- 身份认证 -->
+        <!-- 身份认证（二级验证） -->
         <section class="uc-panel" id="ucPanelIdentity" data-panel="identity" role="tabpanel">
-          <div class="uc-card uc-card-pad uc-placeholder">
-            <h2 class="uc-card-title">身份认证</h2>
-            <p class="uc-panel-text">暂无其他身份认证方式</p>
+          <div class="uc-card uc-card-pad">
+            <div class="uc-card-head-row">
+              <div>
+                <h2 class="uc-card-title">二级验证（2FA）</h2>
+                <p class="uc-panel-text">开启后，新设备登录需要二次验证；验证过的受信任设备下次登录无需重复验证（除非在「登录设备」中移除）。</p>
+              </div>
+              <span class="uc-tag" id="uc2faStatusTag">未启用</span>
+            </div>
+
+            <div class="uc-2fa-body">
+              <p class="uc-panel-text" id="uc2faStatusText">当前未启用二级验证。</p>
+
+              <div class="uc-2fa-options">
+                <div class="uc-2fa-option">
+                  <div class="uc-2fa-option-info">
+                    <h3 class="uc-2fa-option-title">2FA 随机码（TOTP）</h3>
+                    <p class="uc-2fa-option-desc">使用身份验证器应用（如 Google Authenticator、Microsoft Authenticator）生成 6 位动态码。</p>
+                  </div>
+                  <button class="uc-btn uc-btn-ghost uc-btn-sm" id="uc2faTotpBtn" type="button">启用</button>
+                </div>
+                <div class="uc-2fa-option">
+                  <div class="uc-2fa-option-info">
+                    <h3 class="uc-2fa-option-title">邮箱验证码</h3>
+                    <p class="uc-2fa-option-desc" id="uc2faEmailDesc">登录时向绑定邮箱发送 6 位验证码。</p>
+                  </div>
+                  <button class="uc-btn uc-btn-ghost uc-btn-sm" id="uc2faEmailBtn" type="button">启用</button>
+                </div>
+              </div>
+
+              <div class="uc-2fa-setup" id="ucTotpSetup" hidden>
+                <h3 class="uc-2fa-option-title">设置 2FA 随机码</h3>
+                <p class="uc-panel-text">将下方密钥添加到身份验证器应用，或打开 otpauth 链接；然后输入验证器显示的 6 位验证码完成启用。</p>
+                <div class="uc-2fa-secret">
+                  <span>密钥</span>
+                  <code id="ucTotpSecret"></code>
+                  <button class="uc-btn uc-btn-ghost uc-btn-sm" id="ucTotpCopyBtn" type="button">复制</button>
+                </div>
+                <p class="uc-2fa-uri"><a id="ucTotpUriLink" href="#">打开 otpauth 链接</a></p>
+                <div class="uc-2fa-confirm-row">
+                  <input class="field-input" id="ucTotpCode" type="text" inputmode="numeric" maxlength="6" placeholder="请输入 6 位验证码" />
+                  <button class="uc-btn uc-btn-primary uc-btn-sm" id="ucTotpConfirmBtn" type="button">确认启用</button>
+                  <button class="uc-btn uc-btn-ghost uc-btn-sm" id="ucTotpCancelBtn" type="button">取消</button>
+                </div>
+              </div>
+
+              <div class="uc-2fa-disable-wrap" id="uc2faDisableWrap" hidden>
+                <button class="uc-btn uc-btn-ghost uc-btn-danger" id="uc2faDisableBtn" type="button">关闭二级验证</button>
+              </div>
+              <p class="field-error" id="uc2faMsg" hidden></p>
+            </div>
           </div>
         </section>
 
         <!-- 登录设备 -->
         <section class="uc-panel" id="ucPanelDevices" data-panel="devices" role="tabpanel">
-          <div class="uc-card uc-card-pad uc-placeholder">
-            <h2 class="uc-card-title">登录设备</h2>
-            <p class="uc-panel-text">当前设备：本机浏览器</p>
+          <div class="uc-card uc-card-pad">
+            <div class="uc-card-head-row">
+              <div>
+                <h2 class="uc-card-title">登录设备</h2>
+                <p class="uc-panel-text">查看正在登录的设备与历史登录设备；移除后该设备将退出登录，且下次登录需要重新进行二次验证。</p>
+              </div>
+              <button class="uc-btn uc-btn-ghost uc-btn-sm" id="ucDevicesRefreshBtn" type="button">刷新</button>
+            </div>
+            <div class="uc-device-list" id="ucDevicesList">
+              <p class="uc-panel-text">正在加载登录设备…</p>
+            </div>
           </div>
         </section>
       </div>

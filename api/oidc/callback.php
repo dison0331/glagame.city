@@ -56,7 +56,8 @@ try {
     }
 
     $user = gc_oidc_login_or_create($issuer, $claims, $profile);
-    $user = gc_login_session($user);
+    $device = gc_device_ensure((int)$user['id'], false);
+    $user = gc_login_session($user, (int)$device['id']);
 
     $target = gc_safe_local_path((string)($tx['redirect'] ?? ''), '/uc/');
     header('Cache-Control: no-store');

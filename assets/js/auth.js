@@ -159,8 +159,33 @@
       method: 'POST',
       body: { account: account, password: password }
     }).then(function (data) {
+      if (data.requires2fa) {
+        return {
+          requires2fa: true,
+          method: data.method || '',
+          email: data.email || '',
+          message: data.message || ''
+        };
+      }
       mePromise = Promise.resolve(data.user);
       return setUser(data.user);
+    });
+  }
+
+  function verifyTwoFactor(code) {
+    return request('/auth/two_factor_login.php', {
+      method: 'POST',
+      body: { action: 'verify', code: code }
+    }).then(function (data) {
+      mePromise = Promise.resolve(data.user);
+      return setUser(data.user);
+    });
+  }
+
+  function sendTwoFactorEmail() {
+    return request('/auth/two_factor_login.php', {
+      method: 'POST',
+      body: { action: 'send_email' }
     });
   }
 
@@ -212,6 +237,71 @@
 
   function providers() {
     return request('/auth/providers.php');
+  }
+
+  function publicConfig() {
+    return request('/auth/public-config.php');
+  }
+
+  function sendEmailCode(email, purpose) {
+    return request('/auth/email_code.php', {
+      method: 'POST',
+      body: { email: email, purpose: purpose || 'register' }
+    });
+  }
+
+  function getTwoFactor() {
+    return request('/auth/two_factor.php').then(function (data) {
+      return data.two_factor || {};
+    });
+  }
+
+  function setupTotp() {
+    return request('/auth/two_factor.php', {
+      method: 'POST',
+      body: { action: 'setup_totp' }
+    });
+  }
+
+  function confirmTotp(code) {
+    return request('/auth/two_factor.php', {
+      method: 'POST',
+      body: { action: 'confirm_totp', code: code }
+    }).then(function (data) {
+      mePromise = Promise.resolve(data.user);
+      return setUser(data.user);
+    });
+  }
+
+  function enableEmailTwoFactor() {
+    return request('/auth/two_factor.php', {
+      method: 'POST',
+      body: { action: 'enable_email' }
+    }).then(function (data) {
+      mePromise = Promise.resolve(data.user);
+      return setUser(data.user);
+    });
+  }
+
+  function disableTwoFactor() {
+    return request('/auth/two_factor.php', {
+      method: 'POST',
+      body: { action: 'disable' }
+    }).then(function (data) {
+      mePromise = Promise.resolve(data.user);
+      return setUser(data.user);
+    });
+  }
+
+  function getDevices() {
+    return request('/auth/devices.php');
+  }
+
+  function removeDevice(id) {
+    return request('/auth/devices.php', {
+      method: 'POST',
+      body: { action: 'remove', id: id }
+    });
   }
 
   /* ---------- 跳转与守卫 ---------- */
@@ -381,11 +471,22 @@
     refresh: function () { return ensureMe(true); },
     fetchMe: fetchMe,
     login: login,
+    verifyTwoFactor: verifyTwoFactor,
+    sendTwoFactorEmail: sendTwoFactorEmail,
     register: register,
     logout: logout,
     updateProfile: updateProfile,
     changePassword: changePassword,
     providers: providers,
+    publicConfig: publicConfig,
+    sendEmailCode: sendEmailCode,
+    getTwoFactor: getTwoFactor,
+    setupTotp: setupTotp,
+    confirmTotp: confirmTotp,
+    enableEmailTwoFactor: enableEmailTwoFactor,
+    disableTwoFactor: disableTwoFactor,
+    getDevices: getDevices,
+    removeDevice: removeDevice,
     loginUrl: loginUrl,
     homeFor: homeFor,
     redirectTarget: redirectTarget,

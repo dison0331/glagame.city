@@ -3,6 +3,32 @@
 本项目版本号统一采用三段式（语义化版本）：`主版本号.次版本号.修订号`（MAJOR.MINOR.PATCH，如 V0.1.0）。
 所有对外展示位置（VERSION 文件、页面「关于/版本」、发布标签、安装包名）须保持一致。
 
+## [0.2.0] - 2026-12-26
+
+### 新增（安全能力与后台风控）
+
+- **运行期配置**：新增 `api/lib/toml.php`、`api/lib/settings.php`，配置落盘 `api/storage/settings.toml`（权限 0600，已 gitignore），默认提供邮箱后缀白名单、SMTP、验证码频控、2FA 与风控默认值。
+- **邮箱后缀白名单**：普通注册仅允许后台配置的后缀（默认 `gmail.com`、`qq.com`、`163.com`、`126.com`）；`api/auth/public-config.php` 向注册页提供公开配置；管理员创建用户绕过白名单。
+- **SMTP 与邮箱验证码**：新增 `api/lib/mailer.php`、`api/lib/email_code.php`、`api/auth/email_code.php`；支持 SSL/TLS/明文 SMTP、`AUTH LOGIN/PLAIN`、中文邮件；验证码 bcrypt 存储、有效期与错误次数限制、新申请作废旧码；后台可配置 SMTP 并发起测试邮件。
+- **验证码频控与自动封禁**：按 IP 统计窗口内申请次数（默认 10 分钟 10 次），超限返回 429、自动临时封禁 IP 30 分钟（可在后台修改）并写入风控日志。
+- **风控面板**：新增 `api/lib/risk.php`、`api/admin/risk.php`；支持 IP 永久/临时黑名单添加移除、封禁拦截、风控事件日志查看；管理员账号可在封禁 IP 下登录后台进行解封；`/console` 新增「风控」视图。
+- **2FA**：新增 `api/lib/totp.php`、`api/auth/two_factor.php`、`api/auth/two_factor_login.php`；支持 TOTP（身份验证器）与邮箱验证码两种方式；新设备登录需二次验证，受信任设备下次登录免验证。
+- **登录设备与会话管理**：新增 `api/lib/device.php`、`api/auth/devices.php`；设备 Cookie `gc_device`（数据库存 sha256）、会话表可撤销；`/uc` →「登录设备」可查看当前/历史设备并移除，移除后该设备退出登录并需重新 2FA。
+- **后台设置与新增用户**：新增 `api/admin/settings.php`、`api/admin/user_create.php`、`api/admin/smtp_test.php`；`/console` 站点设置支持邮箱后缀 chips、SMTP 表单与测试、安全策略表单；用户管理新增「新增用户」弹窗。
+- **数据库迁移**：`gc_users` 新增 `two_factor_method` / `totp_secret`；新增 `gc_email_codes`、`gc_login_devices`、`gc_user_sessions`、`gc_ip_blocks`、`gc_risk_logs` 表；SQLite/MySQL 自动建表与旧表补列；同步更新 `api/sql/schema.*.sql`。
+
+### 前端
+
+- 注册页：展示允许的邮箱后缀提示；SMTP 可用时显示邮箱验证码输入与 60s 倒计时发送按钮；提交携带 `code`。
+- 登录页：支持二次验证表单（TOTP / 邮箱验证码）、切换验证方式与返回登录；重新发送邮箱验证码带倒计时。
+- `/uc`：身份认证支持 2FA 启用（TOTP 密钥/otpauth 链接确认）、切换邮箱验证码、关闭 2FA；登录设备展示设备名/IP/时间/受信任状态，支持移除并退出。
+- `/console`：新增风控视图（策略摘要、封禁添加与移除、日志列表）、站点设置扩展（后缀白名单、SMTP、安全策略）、用户管理新增用户弹窗。
+
+### 文档与版本
+
+- `VERSION`、`assets/js/config.js` 升级为 `0.2.0`；同步更新 `README.md`、`api/README.md`、`ooi.md`、`jjwd/rh.md`、`jjwd/jq.md`、`CHANGELOG.md`。
+- 安全规则：管理员登录不受 IP 封禁限制（用于后台解封）；普通账号在封禁 IP 下无法注册、申请验证码、登录或完成 2FA；同浏览器切换账号会撤销旧会话记录。
+
 ## [0.1.0] - 2026-12-21
 
 ### 新增

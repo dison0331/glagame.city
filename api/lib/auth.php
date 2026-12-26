@@ -172,6 +172,8 @@ function gc_public_user(array $row): array
         'role' => (string)($row['role'] ?? 'user'),
         'status' => (string)($row['status'] ?? 'active'),
         'emailVerified' => (bool)(int)($row['email_verified'] ?? 0),
+        'twoFactorMethod' => (string)($row['two_factor_method'] ?? 'none'),
+        'twoFactorEnabled' => in_array((string)($row['two_factor_method'] ?? 'none'), ['totp', 'email'], true),
         'createdAt' => (string)($row['created_at'] ?? ''),
         'updatedAt' => (string)($row['updated_at'] ?? ''),
         'lastLoginAt' => $row['last_login_at'] !== null ? (string)$row['last_login_at'] : null,
@@ -237,6 +239,36 @@ function gc_update_user_password(int $id, string $passwordHash): void
         "UPDATE {$table} SET password_hash = ?, updated_at = ? WHERE id = ?"
     );
     $stmt->execute([$passwordHash, gc_now(), $id]);
+}
+
+/**
+ * 更新二级验证方式
+ * @param string $method none | totp | email
+ * @param string|null $secret totp 密钥（null 表示不改动）
+ * @param bool $clearSecret 是否清空 totp 密钥（关闭 2FA 时）
+ */
+function gc_update_user_two_factor(int $id, string $method, ?string $secret = null, bool $clearSecret = false): ?array
+{
+    $table = gc_table('users');
+    $pdo = gc_db();
+    if ($clearSecret) {
+        $stmt = $pdo->prepare("UPDATE {$table} SET two_factor_method = ?, totp_secret = NULL, updated_at = ? WHERE id = ?");
+        $stmt->execute([$method, gc_now(), $id]);
+    } elseif ($secret !== null) {
+        $stmt = $pdo->prepare("UPDATE {$table} SET two_factor_method = ?, totp_secret = ?, updated_at = ? WHERE id = ?");
+        $stmt->execute([$method, $secret, gc_now(), $id]);
+    } else {
+        $stmt = $pdo->prepare("UPDATE {$table} SET two_factor_method = ?, updated_at = ? WHERE id = ?");
+        $stmt->execute([$method, gc_now(), $id]);
+    }
+    return gc_find_user_by_id($id);
+}
+
+function gc_update_user_email_verified(int $id, bool $verified): void
+{
+    $table = gc_table('users');
+    $stmt = gc_db()->prepare("UPDATE {$table} SET email_verified = ?, updated_at = ? WHERE id = ?");
+    $stmt->execute([$verified ? 1 : 0, gc_now(), $id]);
 }
 
 function gc_touch_last_login(int $id): void
@@ -325,9 +357,15 @@ function gc_current_user(): ?array
     if (empty($_SESSION['uid'])) {
         return null;
     }
+    // 会话记录校验（可被“移除设备 / 退出登录”撤销）
+    if (!gc_session_current_row()) {
+        unset($_SESSION['uid'], $_SESSION['login_at'], $_SESSION['usid']);
+        return null;
+    }
     $row = gc_find_user_by_id((int)$_SESSION['uid']);
     if (!$row || (string)($row['status'] ?? 'active') !== 'active') {
-        unset($_SESSION['uid'], $_SESSION['login_at']);
+        gc_session_revoke_current();
+        unset($_SESSION['uid'], $_SESSION['login_at'], $_SESSION['usid']);
         return null;
     }
     return $row;
@@ -345,12 +383,19 @@ function gc_require_user(): array
 /**
  * 建立登录会话（防会话固定：登录后重新生成 Session ID）
  */
-function gc_login_session(array $row): array
+function gc_login_session(array $row, ?int $deviceId = null): array
 {
     gc_start_session();
+    // 同一浏览器重新登录（切换账号 / 重复登录）时撤销旧会话记录，避免设备列表残留“在线”会话
+    if (!empty($_SESSION['usid'])) {
+        gc_session_revoke_current();
+    }
     session_regenerate_id(true);
     $_SESSION['uid'] = (int)$row['id'];
     $_SESSION['login_at'] = time();
+    unset($_SESSION['2fa']);
+    $sessionRowId = gc_session_create((int)$row['id'], $deviceId);
+    $_SESSION['usid'] = $sessionRowId;
     gc_touch_last_login((int)$row['id']);
     $fresh = gc_find_user_by_id((int)$row['id']);
     return $fresh ?: $row;
@@ -359,6 +404,7 @@ function gc_login_session(array $row): array
 function gc_logout_session(): void
 {
     gc_start_session();
+    gc_session_revoke_current();
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();

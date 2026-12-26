@@ -382,13 +382,14 @@
   /* ============================================================
    * 视图路由
    * ============================================================ */
-  var VIEWS = ['dashboard', 'games', 'hot', 'comments', 'users', 'settings'];
+  var VIEWS = ['dashboard', 'games', 'hot', 'comments', 'users', 'risk', 'settings'];
   var VIEW_TITLES = {
     dashboard: '总览',
     games: '游戏管理',
     hot: '热门推荐',
     comments: '评论审核',
     users: '用户管理',
+    risk: '风控',
     settings: '站点设置'
   };
   var currentView = 'dashboard';
@@ -419,6 +420,8 @@
       try { window.history.pushState({ view: view }, '', consoleUrl(view)); } catch (e) { /* 忽略 */ }
     }
     if (view === 'users') loadUsers();
+    else if (view === 'risk') loadRisk();
+    else if (view === 'settings') loadAdminSettings();
     if (store.loaded) {
       if (view === 'games') renderGames();
       else if (view === 'hot') renderHot();
@@ -1368,12 +1371,614 @@
   }
 
   /* ============================================================
+   * 管理员创建用户（不受邮箱后缀白名单限制）
+   * ============================================================ */
+  function showUserCreateFormMsg(text) {
+    var m = $('#userCreateMsg');
+    if (!m) return;
+    if (!text) { m.hidden = true; m.textContent = ''; return; }
+    m.textContent = text;
+    m.hidden = false;
+  }
+
+  function openUserCreateModal() {
+    var modal = $('#userModal');
+    if (!modal) return;
+    setVal('#userCreateUsername', '');
+    setVal('#userCreateNickname', '');
+    setVal('#userCreateEmail', '');
+    setVal('#userCreatePassword', '');
+    var role = $('#userCreateRole');
+    if (role) role.value = 'user';
+    showUserCreateFormMsg('');
+    openModalEl(modal);
+    var f = $('#userCreateUsername');
+    if (f) f.focus();
+  }
+
+  function initUserCreate() {
+    var modal = $('#userModal');
+    if (!modal) return;
+    $all('[data-close-user]').forEach(function (n) {
+      n.addEventListener('click', function () { closeModalEl(modal); });
+    });
+    var addBtn = $('#usersAddBtn');
+    if (addBtn) addBtn.addEventListener('click', openUserCreateModal);
+
+    var form = $('#userCreateForm');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      showUserCreateFormMsg('');
+      var username = $('#userCreateUsername') ? $('#userCreateUsername').value.trim() : '';
+      var nickname = $('#userCreateNickname') ? $('#userCreateNickname').value.trim() : '';
+      var email = $('#userCreateEmail') ? $('#userCreateEmail').value.trim() : '';
+      var password = $('#userCreatePassword') ? $('#userCreatePassword').value : '';
+      var roleEl = $('#userCreateRole');
+      var role = roleEl ? roleEl.value : 'user';
+
+      if (!username || !/^[A-Za-z0-9_-]{3,32}$/.test(username)) {
+        showUserCreateFormMsg('用户名需为 3–32 位，仅支持字母、数字、下划线和连字符'); return;
+      }
+      if (nickname.length > 50) { showUserCreateFormMsg('昵称不能超过 50 个字符'); return; }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showUserCreateFormMsg('请输入正确的邮箱地址'); return;
+      }
+      if (!password || password.length < 5 || password.length > 257) {
+        showUserCreateFormMsg('密码长度需为 5–257 位'); return;
+      }
+      if (!/^[A-Za-z0-9!@#$%^&*.?]+$/.test(password)) {
+        showUserCreateFormMsg('密码仅支持字母、数字和 !@#$%^&*.? 字符'); return;
+      }
+
+      var submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+      adminApi('/api/admin/user_create.php', {
+        method: 'POST',
+        body: { username: username, nickname: nickname, email: email, password: password, role: role }
+      }).then(function (data) {
+        if (submitBtn) submitBtn.disabled = false;
+        closeModalEl(modal);
+        toast('用户已创建：@' + ((data.user && data.user.username) || username));
+        loadUsers();
+        loadStats();
+      }).catch(function (err) {
+        if (submitBtn) submitBtn.disabled = false;
+        if (handleAdminError(err, '创建用户失败')) return;
+        showUserCreateFormMsg(err && err.message ? err.message : '创建用户失败');
+      });
+    });
+  }
+
+  /* ============================================================
+   * 站点设置（TOML：邮箱后缀 / SMTP / 验证与风控策略）
+   * ============================================================ */
+  var adminSettingsState = { loaded: false, loading: false, data: null, suffixes: [] };
+
+  function showSettingsMsg(sel, msg) {
+    var el = $(sel);
+    if (!el) return;
+    if (!msg) { el.hidden = true; el.textContent = ''; return; }
+    el.textContent = msg;
+    el.hidden = false;
+  }
+
+  function renderSuffixList() {
+    var wrap = $('#suffixList');
+    if (!wrap) return;
+    wrap.textContent = '';
+    var list = adminSettingsState.suffixes || [];
+    setText('#suffixCount', list.length + ' 个');
+    if (!list.length) {
+      wrap.appendChild(el('span', 'console-cell-sub', '当前未限制邮箱后缀（留空）'));
+      return;
+    }
+    list.forEach(function (s) {
+      var chip = el('span', 'console-suffix-chip');
+      chip.appendChild(el('span', '', s));
+      var btn = el('button', '', '×');
+      btn.type = 'button';
+      btn.setAttribute('data-suffix-remove', s);
+      btn.setAttribute('aria-label', '移除后缀 ' + s);
+      chip.appendChild(btn);
+      wrap.appendChild(chip);
+    });
+  }
+
+  function fillSettingsForm() {
+    var s = adminSettingsState.data || {};
+    var reg = s.registration || {};
+    var smtp = s.smtp || {};
+    var ev = s.email_verify || {};
+    var tf = s.two_factor || {};
+    var risk = s.risk || {};
+
+    setVal('#smtpHost', smtp.host || '');
+    setVal('#smtpPort', String(smtp.port || 465));
+    var secure = $('#smtpSecure');
+    if (secure) secure.value = smtp.secure || 'ssl';
+    setVal('#smtpUser', smtp.username || '');
+    setVal('#smtpPass', '');
+    setVal('#smtpFromEmail', smtp.from_email || '');
+    setVal('#smtpFromName', smtp.from_name || '雾港·纸月');
+    setVal('#smtpTimeout', String(smtp.timeout || 15));
+
+    var tag = $('#smtpStatusTag');
+    if (tag) {
+      var configured = !!(smtp.host && smtp.from_email);
+      tag.textContent = configured ? '已配置' : '未配置';
+      tag.classList.toggle('console-tag-accent', configured);
+    }
+    var passHint = $('#smtpPasswordHint');
+    if (passHint) {
+      passHint.textContent = smtp.hasPassword
+        ? '已保存 SMTP 密码（不回显）；留空则保持原密码。配置后注册页才会启用邮箱验证码。'
+        : '尚未设置 SMTP 密码。配置主机、发件邮箱且密码正确后，注册页才会启用邮箱验证码。';
+    }
+
+    var chk = $('#setRequireEmailVerify');
+    if (chk) chk.checked = !!reg.require_email_verification;
+    setVal('#setMaxRequests', String(ev.max_requests || 10));
+    setVal('#setWindowMinutes', String(ev.window_minutes || 10));
+    setVal('#setBlockMinutes', String(ev.block_minutes || 30));
+    setVal('#setCodeTtl', String(ev.code_ttl_minutes || 10));
+    setVal('#setMaxAttempts', String(ev.max_attempts || 5));
+
+    var allowTotp = $('#setAllowTotp');
+    if (allowTotp) allowTotp.checked = tf.allow_totp !== false;
+    var allowEmail = $('#setAllowEmail');
+    if (allowEmail) allowEmail.checked = tf.allow_email !== false;
+    setVal('#setTwoFactorTtl', String(tf.code_ttl_minutes || 10));
+    setVal('#setTotpIssuer', tf.totp_issuer || '雾港·纸月');
+
+    var riskEnabled = $('#setRiskEnabled');
+    if (riskEnabled) riskEnabled.checked = risk.enabled !== false;
+    var trustProxy = $('#setTrustProxy');
+    if (trustProxy) trustProxy.checked = !!risk.trust_proxy;
+  }
+
+  function applySettingsResponse(data) {
+    var s = (data && data.settings) ? data.settings : null;
+    if (!s) return;
+    adminSettingsState.data = s;
+    adminSettingsState.suffixes = ((s.registration && s.registration.allowed_email_suffixes) || []).slice();
+    renderSuffixList();
+    fillSettingsForm();
+  }
+
+  function loadAdminSettings() {
+    if (adminSettingsState.loading) return Promise.resolve();
+    adminSettingsState.loading = true;
+    return adminApi('/api/admin/settings.php').then(function (data) {
+      adminSettingsState.loading = false;
+      adminSettingsState.loaded = true;
+      applySettingsResponse(data);
+    }).catch(function (err) {
+      adminSettingsState.loading = false;
+      if (!handleAdminError(err, '设置加载失败')) {
+        showSettingsMsg('#smtpMsg', err && err.message ? err.message : '设置加载失败');
+      }
+    });
+  }
+
+  function saveSuffixes(next) {
+    showSettingsMsg('#suffixMsg', '');
+    return adminApi('/api/admin/settings.php', {
+      method: 'POST',
+      body: { registration: { allowed_email_suffixes: next } }
+    }).then(function (data) {
+      applySettingsResponse(data);
+      toast('邮箱后缀白名单已更新');
+    }).catch(function (err) {
+      if (handleAdminError(err, '保存后缀失败')) return;
+      showSettingsMsg('#suffixMsg', err && err.message ? err.message : '保存后缀失败');
+    });
+  }
+
+  function initSettings() {
+    var suffixAdd = $('#suffixAddBtn');
+    if (suffixAdd) {
+      suffixAdd.addEventListener('click', function () {
+        showSettingsMsg('#suffixMsg', '');
+        var input = $('#suffixInput');
+        var raw = input ? (input.value || '').trim().toLowerCase() : '';
+        raw = raw.replace(/^@+/, '').replace(/^\.+/, '');
+        if (!raw) {
+          showSettingsMsg('#suffixMsg', '请输入邮箱后缀');
+          if (input) input.focus();
+          return;
+        }
+        if (!/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(raw)) {
+          showSettingsMsg('#suffixMsg', '邮箱后缀格式不正确，例如 qq.com');
+          if (input) input.focus();
+          return;
+        }
+        if (adminSettingsState.suffixes.indexOf(raw) > -1) {
+          showSettingsMsg('#suffixMsg', '该后缀已在白名单中');
+          return;
+        }
+        var next = adminSettingsState.suffixes.slice();
+        next.push(raw);
+        saveSuffixes(next).then(function () {
+          if (input) input.value = '';
+        });
+      });
+    }
+
+    var suffixInput = $('#suffixInput');
+    if (suffixInput) {
+      suffixInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (suffixAdd) suffixAdd.click();
+        }
+      });
+    }
+
+    var suffixList = $('#suffixList');
+    if (suffixList) {
+      suffixList.addEventListener('click', function (e) {
+        var btn = (e.target && e.target.closest) ? e.target.closest('[data-suffix-remove]') : null;
+        if (!btn) return;
+        var s = btn.getAttribute('data-suffix-remove');
+        var next = adminSettingsState.suffixes.filter(function (x) { return x !== s; });
+        saveSuffixes(next);
+      });
+    }
+
+    var smtpForm = $('#smtpForm');
+    if (smtpForm) {
+      smtpForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        showSettingsMsg('#smtpMsg', '');
+        var host = $('#smtpHost') ? $('#smtpHost').value.trim() : '';
+        var port = parseInt($('#smtpPort') ? $('#smtpPort').value : '465', 10);
+        var secure = $('#smtpSecure') ? $('#smtpSecure').value : 'ssl';
+        var username = $('#smtpUser') ? $('#smtpUser').value.trim() : '';
+        var password = $('#smtpPass') ? $('#smtpPass').value : '';
+        var fromEmail = $('#smtpFromEmail') ? $('#smtpFromEmail').value.trim() : '';
+        var fromName = $('#smtpFromName') ? $('#smtpFromName').value.trim() : '';
+        var timeout = parseInt($('#smtpTimeout') ? $('#smtpTimeout').value : '15', 10);
+        if (isNaN(port) || port < 1 || port > 65535) {
+          showSettingsMsg('#smtpMsg', 'SMTP 端口需为 1–65535'); return;
+        }
+        if (fromEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail)) {
+          showSettingsMsg('#smtpMsg', '发件邮箱格式不正确'); return;
+        }
+        if (isNaN(timeout)) timeout = 15;
+        var submitBtn = smtpForm.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        adminApi('/api/admin/settings.php', {
+          method: 'POST',
+          body: {
+            smtp: {
+              host: host,
+              port: port,
+              secure: secure,
+              username: username,
+              password: password,
+              from_email: fromEmail,
+              from_name: fromName,
+              timeout: timeout
+            }
+          }
+        }).then(function (data) {
+          if (submitBtn) submitBtn.disabled = false;
+          applySettingsResponse(data);
+          toast('SMTP 设置已保存');
+        }).catch(function (err) {
+          if (submitBtn) submitBtn.disabled = false;
+          if (handleAdminError(err, 'SMTP 设置保存失败')) return;
+          showSettingsMsg('#smtpMsg', err && err.message ? err.message : 'SMTP 设置保存失败');
+        });
+      });
+    }
+
+    var smtpTestBtn = $('#smtpTestBtn');
+    if (smtpTestBtn) {
+      smtpTestBtn.addEventListener('click', function () {
+        showSettingsMsg('#smtpMsg', '');
+        var to = $('#smtpTestTo') ? $('#smtpTestTo').value.trim() : '';
+        if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+          showSettingsMsg('#smtpMsg', '请输入正确的测试收件邮箱'); return;
+        }
+        smtpTestBtn.disabled = true;
+        var oldText = smtpTestBtn.textContent;
+        smtpTestBtn.textContent = '发送中…';
+        adminApi('/api/admin/smtp_test.php', { method: 'POST', body: { to: to } }).then(function () {
+          smtpTestBtn.disabled = false;
+          smtpTestBtn.textContent = oldText;
+          toast('测试邮件已发送，请检查收件箱');
+        }).catch(function (err) {
+          smtpTestBtn.disabled = false;
+          smtpTestBtn.textContent = oldText;
+          if (handleAdminError(err, '测试邮件发送失败')) return;
+          showSettingsMsg('#smtpMsg', err && err.message ? err.message : '测试邮件发送失败');
+        });
+      });
+    }
+
+    var securityForm = $('#securityForm');
+    if (securityForm) {
+      securityForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        showSettingsMsg('#securityFormMsg', '');
+        function num(sel, fallback) {
+          var n = $(sel);
+          var v = n ? parseInt(n.value, 10) : NaN;
+          return isNaN(v) ? fallback : v;
+        }
+        var body = {
+          registration: {
+            require_email_verification: !!($('#setRequireEmailVerify') && $('#setRequireEmailVerify').checked)
+          },
+          email_verify: {
+            max_requests: num('#setMaxRequests', 10),
+            window_minutes: num('#setWindowMinutes', 10),
+            block_minutes: num('#setBlockMinutes', 30),
+            code_ttl_minutes: num('#setCodeTtl', 10),
+            max_attempts: num('#setMaxAttempts', 5)
+          },
+          two_factor: {
+            allow_totp: !!($('#setAllowTotp') && $('#setAllowTotp').checked),
+            allow_email: !!($('#setAllowEmail') && $('#setAllowEmail').checked),
+            code_ttl_minutes: num('#setTwoFactorTtl', 10),
+            totp_issuer: ($('#setTotpIssuer') ? $('#setTotpIssuer').value.trim() : '') || '雾港·纸月'
+          },
+          risk: {
+            enabled: !!($('#setRiskEnabled') && $('#setRiskEnabled').checked),
+            trust_proxy: !!($('#setTrustProxy') && $('#setTrustProxy').checked)
+          }
+        };
+        var submitBtn = securityForm.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        adminApi('/api/admin/settings.php', { method: 'POST', body: body }).then(function (data) {
+          if (submitBtn) submitBtn.disabled = false;
+          applySettingsResponse(data);
+          toast('验证与风控设置已保存');
+        }).catch(function (err) {
+          if (submitBtn) submitBtn.disabled = false;
+          if (handleAdminError(err, '保存失败')) return;
+          showSettingsMsg('#securityFormMsg', err && err.message ? err.message : '保存失败');
+        });
+      });
+    }
+  }
+
+  /* ============================================================
+   * 风控（IP 封禁 + 风控日志）
+   * ============================================================ */
+  var riskState = { loading: false, loaded: false, blocks: [], logs: [], policy: null };
+  var RISK_EVENT_LABELS = {
+    ip_blocked_access: '封禁 IP 访问被拦截',
+    email_code_request: '申请邮箱验证码',
+    email_code_rate_limit: '验证码申请超限（自动临时封禁）',
+    email_code_send_failed: '验证码邮件发送失败',
+    email_code_failed: '验证码校验失败',
+    ip_block_added: '添加 IP 封禁',
+    ip_block_removed: '移除 IP 封禁',
+    login_failed: '登录失败',
+    two_factor_failed: '二次验证失败',
+    two_factor_changed: '二级验证设置变更',
+    device_removed: '移除登录设备',
+    admin_user_created: '管理员创建用户',
+    admin_settings_updated: '管理员更新设置',
+    smtp_test_sent: 'SMTP 测试成功',
+    smtp_test_failed: 'SMTP 测试失败'
+  };
+
+  function riskEventLabel(code) {
+    return RISK_EVENT_LABELS[code] || code;
+  }
+
+  function appendRiskEmpty(tbody, cols, text) {
+    var tr = document.createElement('tr');
+    var td = el('td');
+    td.colSpan = cols;
+    td.appendChild(el('div', 'console-empty', text));
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+
+  function renderRiskBlocks() {
+    var tbody = $('#riskBlocksBody');
+    if (!tbody) return;
+    tbody.textContent = '';
+    var blocks = riskState.blocks || [];
+    var activeCount = blocks.filter(function (b) { return b.active; }).length;
+    setText('#riskBlockCount', '共 ' + blocks.length + ' 条封禁 · 生效 ' + activeCount + ' 条');
+    if (!riskState.loaded && riskState.loading) {
+      appendRiskEmpty(tbody, 7, '正在加载…');
+      return;
+    }
+    if (!blocks.length) {
+      appendRiskEmpty(tbody, 7, '暂无 IP 封禁记录');
+      return;
+    }
+    blocks.forEach(function (b) {
+      var tr = document.createElement('tr');
+      var tdIp = el('td');
+      tdIp.appendChild(el('code', 'console-cell-strong', b.ip));
+      tr.appendChild(tdIp);
+
+      var tdType = el('td');
+      tdType.appendChild(el('span', 'console-tag' + (b.type === 'blacklist' ? ' console-tag-danger' : ' console-tag-accent'), b.type === 'blacklist' ? '永久黑名单' : '临时黑名单'));
+      tr.appendChild(tdType);
+
+      var tdStatus = el('td');
+      tdStatus.appendChild(el('span', 'console-tag' + (b.active ? ' console-tag-ok' : ''), b.active ? '生效中' : '已过期'));
+      tr.appendChild(tdStatus);
+
+      tr.appendChild(el('td', '', b.type === 'blacklist' ? '永久' : (b.expiresAt || '—')));
+      var tdReason = el('td');
+      tdReason.appendChild(el('div', 'console-log-detail', b.reason || '—'));
+      tr.appendChild(tdReason);
+      tr.appendChild(el('td', '', b.createdAt || '—'));
+
+      var tdAct = el('td');
+      var acts = el('div', 'console-row-actions');
+      var rm = el('button', 'console-link-btn console-link-danger', '移除');
+      rm.type = 'button';
+      rm.setAttribute('data-risk-remove', b.ip);
+      acts.appendChild(rm);
+      tdAct.appendChild(acts);
+      tr.appendChild(tdAct);
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderRiskLogs() {
+    var tbody = $('#riskLogsBody');
+    if (!tbody) return;
+    tbody.textContent = '';
+    var logs = riskState.logs || [];
+    if (!riskState.loaded && riskState.loading) {
+      appendRiskEmpty(tbody, 4, '正在加载…');
+      return;
+    }
+    if (!logs.length) {
+      appendRiskEmpty(tbody, 4, '暂无风控日志');
+      return;
+    }
+    logs.forEach(function (log) {
+      var tr = document.createElement('tr');
+      tr.appendChild(el('td', '', log.createdAt || '—'));
+      tr.appendChild(el('td', '', log.ip || '—'));
+      var tdEvent = el('td');
+      var evt = el('span', 'console-log-event', riskEventLabel(log.event));
+      evt.title = log.event;
+      tdEvent.appendChild(evt);
+      tr.appendChild(tdEvent);
+      var tdDetail = el('td');
+      tdDetail.appendChild(el('div', 'console-log-detail', log.detail || '—'));
+      tr.appendChild(tdDetail);
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderRiskPolicy() {
+    var wrap = $('#riskPolicyInfo');
+    if (!wrap) return;
+    wrap.textContent = '';
+    var p = riskState.policy;
+    if (!p) {
+      wrap.appendChild(el('p', 'console-cell-sub', '正在加载策略…'));
+      return;
+    }
+    var ev = p.email_verify || {};
+    var risk = p.risk || {};
+    var ul = el('ul', 'console-policy-list');
+    function li(parts) {
+      var line = el('li');
+      parts.forEach(function (part) {
+        if (part && typeof part === 'object') {
+          line.appendChild(el('strong', '', part.strong));
+        } else {
+          line.appendChild(document.createTextNode(part));
+        }
+      });
+      ul.appendChild(line);
+    }
+    li(['验证码申请：每 ', { strong: (ev.window_minutes || 10) + ' 分钟' }, ' 最多 ', { strong: (ev.max_requests || 10) + ' 次' }, '，超限自动临时封禁 IP ', { strong: (ev.block_minutes || 30) + ' 分钟' }]);
+    li(['邮箱验证码有效期：', { strong: (ev.code_ttl_minutes || 10) + ' 分钟' }, '；最多尝试 ', { strong: (ev.max_attempts || 5) + ' 次' }]);
+    li(['自动风控：', { strong: risk.enabled !== false ? '已启用' : '已关闭' }, '；信任反向代理头：', { strong: risk.trust_proxy ? '是' : '否' }]);
+    li(['当前访问 IP：', { strong: p.client_ip || '未知' }]);
+    wrap.appendChild(ul);
+  }
+
+  function renderRisk() {
+    renderRiskBlocks();
+    renderRiskLogs();
+    renderRiskPolicy();
+  }
+
+  function loadRisk() {
+    if (riskState.loading) return Promise.resolve();
+    riskState.loading = true;
+    renderRisk();
+    return adminApi('/api/admin/risk.php').then(function (data) {
+      riskState.loading = false;
+      riskState.loaded = true;
+      riskState.blocks = data.blocks || [];
+      riskState.logs = data.logs || [];
+      riskState.policy = data.policy || null;
+      renderRisk();
+    }).catch(function (err) {
+      riskState.loading = false;
+      riskState.loaded = true;
+      if (!handleAdminError(err, '风控数据加载失败')) {
+        toast(err && err.message ? err.message : '风控数据加载失败');
+        renderRisk();
+      }
+    });
+  }
+
+  function initRisk() {
+    var refresh = $('#riskRefreshBtn');
+    if (refresh) refresh.addEventListener('click', loadRisk);
+    var addBtn = $('#riskAddBtn');
+    if (addBtn) {
+      addBtn.addEventListener('click', function () {
+        var ip = $('#riskIpInput') ? $('#riskIpInput').value.trim() : '';
+        var type = $('#riskTypeSelect') ? $('#riskTypeSelect').value : 'temp';
+        var minutes = $('#riskMinutesInput') ? parseInt($('#riskMinutesInput').value, 10) : 30;
+        var reason = $('#riskReasonInput') ? $('#riskReasonInput').value.trim() : '';
+        if (!ip) {
+          toast('请输入 IP 地址');
+          var input = $('#riskIpInput');
+          if (input) input.focus();
+          return;
+        }
+        var body = {
+          action: type === 'blacklist' ? 'add_blacklist' : 'add_temp',
+          ip: ip,
+          reason: reason
+        };
+        if (type === 'temp') {
+          if (isNaN(minutes) || minutes < 1) minutes = 30;
+          body.minutes = minutes;
+        }
+        addBtn.disabled = true;
+        adminApi('/api/admin/risk.php', { method: 'POST', body: body }).then(function (data) {
+          addBtn.disabled = false;
+          toast((data && data.message) || '已添加');
+          setVal('#riskIpInput', '');
+          setVal('#riskReasonInput', '');
+          loadRisk();
+        }).catch(function (err) {
+          addBtn.disabled = false;
+          if (handleAdminError(err, '添加封禁失败')) return;
+          toast(err && err.message ? err.message : '添加封禁失败');
+        });
+      });
+    }
+    var blocksBody = $('#riskBlocksBody');
+    if (blocksBody) {
+      blocksBody.addEventListener('click', function (e) {
+        var btn = (e.target && e.target.closest) ? e.target.closest('[data-risk-remove]') : null;
+        if (!btn) return;
+        var ip = btn.getAttribute('data-risk-remove');
+        askConfirm('移除封禁', '确定移除 IP ' + ip + ' 的封禁吗？移除后该 IP 可重新访问认证接口。', function () {
+          adminApi('/api/admin/risk.php', { method: 'POST', body: { action: 'remove', ip: ip } }).then(function (data) {
+            toast((data && data.message) || '已移除');
+            loadRisk();
+          }).catch(function (err) {
+            if (!handleAdminError(err, '移除失败')) {
+              toast(err && err.message ? err.message : '移除失败');
+            }
+          });
+        });
+      });
+    }
+  }
+
+  /* ============================================================
    * 全局按键
    * ============================================================ */
   function initKeys() {
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
-        var ids = ['confirmModal', 'exportModal', 'gameModal'];
+        var ids = ['confirmModal', 'exportModal', 'gameModal', 'userModal'];
         for (var i = 0; i < ids.length; i++) {
           var m = document.getElementById(ids[i]);
           if (m && !m.hidden) { closeModalEl(m); return; }
@@ -1401,7 +2006,6 @@
     initTheme();
     initDrawer();
     initLogout();
-    initViews();
     initKeys();
     initConfirm();
     initExport();
@@ -1409,6 +2013,10 @@
     initGameForm();
     initHotEvents();
     initUsersEvents();
+    initUserCreate();
+    initSettings();
+    initRisk();
+    initViews();
     renderSettings();
     loadStats();
 

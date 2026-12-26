@@ -21,7 +21,7 @@
   },
 
   "version": {
-    "current": "0.1.0",
+    "current": "0.2.0",
     "file": "VERSION",
     "format": "MAJOR.MINOR.PATCH（三段式语义化版本 VX.Y.Z）",
     "sync_targets": [
@@ -62,7 +62,7 @@
     "login/index.html": "登录页（/login）",
     "register/index.html": "注册页（/register）",
     "uc/index.html": "用户后台（/uc，Halo 风格个人中心）",
-    "console/index.html": "管理后台（/console，Halo 风格后台：总览 / 游戏管理 / 热门推荐 / 评论审核 / 用户管理 / 站点设置）",
+    "console/index.html": "管理后台（/console，Halo 风格后台：总览 / 游戏管理 / 热门推荐 / 评论审核 / 用户管理 / 风控 / 站点设置）",
     "VERSION": "版本号纯文本",
     "README.md": "使用与开发说明",
     "CHANGELOG.md": "更新日志",
@@ -80,14 +80,14 @@
     "assets/css/theme-light.css": "亮色主题变量（暖米黄底 + 蓝紫主色）",
     "assets/css/uc.css": "用户后台 /uc 页面级样式（左侧栏 + 顶栏 + 标签页 + 弹窗，断点 768px）",
     "assets/css/console.css": "管理后台 /console 页面级样式（侧栏 + 统计卡 + 表格 + 用户管理表头/徽章 + 开关 + 弹窗，断点 960/768px）",
-    "assets/js/auth.js": "登录态（PHP 服务端会话 + localStorage['site-auth'] 首屏缓存）与页面守卫（window.Auth：get/isLoggedIn/isAdmin/isAdminUser/ready/refresh/fetchMe/login/register/logout/updateProfile/changePassword/providers/loginUrl/homeFor/redirectTarget/handleUnauthorized/requireLogin/requireAdmin/safeRedirect）",
+    "assets/js/auth.js": "登录态（PHP 服务端会话 + localStorage['site-auth'] 首屏缓存）与页面守卫（window.Auth：get/isLoggedIn/isAdmin/isAdminUser/ready/refresh/fetchMe/login/verifyTwoFactor/sendTwoFactorEmail/register/logout/updateProfile/changePassword/providers/publicConfig/sendEmailCode/getTwoFactor/setupTotp/confirmTotp/enableEmailTwoFactor/disableTwoFactor/getDevices/removeDevice/loginUrl/homeFor/redirectTarget/handleUnauthorized/requireLogin/requireAdmin/safeRedirect）",
     "assets/js/config.js": "站点配置（唯一配置入口）",
     "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
     "assets/js/hotgames.js": "热门游戏模块 window.HotGames",
     "assets/js/theme.js": "主题切换模块（light/dark/system，写 html[data-theme]）",
     "assets/js/main.js": "入口编排（IIFE，DOMContentLoaded 启动）",
-    "assets/js/uc.js": "用户后台 /uc 交互（标签页/抽屉/主题/编辑弹窗/表单校验/轻提示）",
-    "assets/js/console.js": "管理后台 /console 交互（视图路由/数据层+localStorage 草稿/游戏与热门管理/用户管理（管理员接口）/总览统计/弹窗/主题/抽屉）",
+    "assets/js/uc.js": "用户后台 /uc 交互（标签页/抽屉/主题/编辑弹窗/表单校验/2FA 设置/登录设备/轻提示）",
+    "assets/js/console.js": "管理后台 /console 交互（视图路由/数据层+localStorage 草稿/游戏与热门管理/用户管理（含新增用户）/站点设置（后缀/SMTP/安全策略）/风控/总览统计/弹窗/主题/抽屉）",
     "assets/img/placeholder.svg": "封面占位图",
     "data/hot.json": "热门游戏数据数组",
     "data/all.json": "全部游戏数据数组",
@@ -178,7 +178,7 @@
         "user_menu": "#ucUserMenu（.uc-user-card + 管理中心 /console（仅管理员显示，data-admin-only 默认 hidden）+ 外观 data-set-theme=system|light|dark + 主题设置 + 退出登录 /login）",
         "topbar": "#ucTop（.uc-avatar-lg + [data-user-name] + #ucHandle + #ucEditWrap > #ucEditBtn + #ucEditMenu）",
         "tabs": "role=tablist 4 项：detail / notify / identity / devices",
-        "panels": "data-panel=detail（信息表 .uc-info 7 行：显示名称 / 用户名 / UUID / 邮箱 / 角色 / 描述 / 注册时间）/ notify、identity、devices 为空态占位",
+        "panels": "data-panel=detail（信息表 .uc-info 7 行）；notify 空态；identity（2FA：启用 TOTP / 启用邮箱 / 关闭、#ucTotpSetup 密钥与 otpauth 链接确认）；devices（#ucDevicesList 设备列表、当前/在线/受信任徒章、移除按钮）",
         "messages": "#ucMessagesView（.uc-msg-tab 未读/已读 + 计数 #ucUnreadCount/#ucReadCount；工具栏 #ucMsgReadBtn/#ucMsgReadAllBtn/#ucMsgDeleteBtn；列表 #ucMsgList；详情 #ucMsgDetail）",
         "edit_dropdown": "#ucEditBtn → #ucEditMenu（修改资料 data-open-modal=profile / 修改密码 data-open-modal=password）",
         "modals": "#ucProfileModal（#ucProfileForm：ucUser 禁用 / ucName / ucMail 只读 + #ucChangeEmailBtn / ucDesc）/ #ucPasswordModal（#ucPwdForm：ucOldPwd / ucNewPwd / ucNewPwd2，带 data-toggle-pwd 显隐）/ #ucEmailModal（#ucEmailForm：ucNewMail / ucCode + #ucSendCodeBtn / ucVerifyPwd）",
@@ -186,21 +186,25 @@
       },
       "responsive": "< 768px 侧边栏转抽屉（#ucMenuBtn + #ucScrim），显示 .uc-mobile-bar",
       "auth_guard": "head 同步加载 auth.js 并调用 Auth.requireLogin()；未登录 location.replace('/login?redirect=' + encodeURIComponent(pathname + search))",
-      "notes": "页面为真实后端数据（Auth.ready 回填显示名称 / 用户名 / UUID / 邮箱 / 角色 / 描述 / 注册时间）；修改资料、修改密码调用 /api/auth/profile.php、/api/auth/password.php 真实落库，401 时 Auth.handleUnauthorized 跳登录；修改邮箱弹窗保留界面并提示邮件服务未接入（不做假修改）；退出登录 #ucLogout 调用 Auth.logout()，成功（或 401）跳 /login、失败提示不误跳。"
+      "notes": "页面为真实后端数据；修改资料、密码落库；身份认证已接 /api/auth/two_factor.php（TOTP / 邮箱 2FA / 关闭）与 /api/auth/devices.php（设备列表 / 移除）；修改邮箱弹窗仍保留并提示未接入（不做假修改）；退出登录调用 Auth.logout()。"
     },
     {
       "path": "assets/js/auth.js",
       "role": "登录态与页面守卫（PHP 服务端会话为权威 + localStorage 首屏缓存；全局 window.Auth）",
       "storage_key": "site-auth",
-      "storage_shape": {"loggedIn": "boolean", "id": "number|null", "uuid": "string", "username": "string", "email": "string", "role": "string(user|super_admin)", "displayName": "string", "description": "string", "status": "string", "emailVerified": "boolean", "createdAt": "string", "updatedAt": "string", "lastLoginAt": "string|null", "loginAt": "number(ms)"},
+      "storage_shape": {"loggedIn": "boolean", "id": "number|null", "uuid": "string", "username": "string", "email": "string", "role": "string(user|super_admin)", "displayName": "string", "description": "string", "status": "string", "emailVerified": "boolean", "twoFactorMethod": "string(none|totp|email)", "twoFactorEnabled": "boolean", "createdAt": "string", "updatedAt": "string", "lastLoginAt": "string|null", "loginAt": "number(ms)"},
       "api": {
         "get": "读取首屏缓存对象或 null（仅用于渲染，不作鉴权依据）",
         "isLoggedIn": "基于缓存判断 boolean",
         "isAdmin / isAdminUser": "role 为 super_admin 或 admin",
         "ready / refresh / fetchMe": "请求 /api/auth/me.php?optional=1 校验服务端会话并同步缓存",
-        "login / register": "POST /api/auth/login.php、/register.php，成功后写入缓存并返回用户对象",
+        "login / register": "POST /api/auth/login.php、/register.php；login 可能返回 { requires2fa, method, email?, message }，注册携带 code（邮箱验证码）",
+        "verifyTwoFactor / sendTwoFactorEmail": "POST /api/auth/two_factor_login.php（verify / send_email），通过后写入缓存并返回用户对象",
         "logout": "POST /api/auth/logout.php；成功或 401 → 清缓存并返回 true；其他失败保留登录态返回 false",
         "updateProfile / changePassword": "POST /api/auth/profile.php、/password.php（401 由调用方 handleUnauthorized 处理）",
+        "publicConfig / sendEmailCode": "GET /api/auth/public-config.php；POST /api/auth/email_code.php { email, purpose:'register' }",
+        "getTwoFactor / setupTotp / confirmTotp / enableEmailTwoFactor / disableTwoFactor": "GET/POST /api/auth/two_factor.php",
+        "getDevices / removeDevice": "GET/POST /api/auth/devices.php（removeDevice(id) → action:'remove'）",
         "providers": "GET /api/auth/providers.php（探测 OIDC）",
         "loginUrl": "返回 '/login?redirect=' + encodeURIComponent(pathname + search)",
         "homeFor": "管理员 → /console/；其余 → /uc/",
@@ -234,7 +238,9 @@
         "initEditMenu: #ucEditBtn 开关 #ucEditMenu；[data-open-modal=profile|password|email] 打开弹窗；点击外部关闭",
         "initKeys: Esc 关闭最上层弹窗→编辑菜单→抽屉；Ctrl/Cmd+Enter 提交当前弹窗表单",
         "initPwdToggles: [data-toggle-pwd] 切换密码输入框 type 与眼睛图标",
-        "initForms: [data-close-modal] 关闭所在弹窗；资料校验（显示名称必填 ≤50、邮箱 ≤100、描述 ≤2048，调用 Auth.updateProfile 成功后关闭弹窗 + Toast + 回写显示）；修改密码校验（旧密码必填；新密码 5–257 位且匹配 /^[A-Za-z0-9!@#$%^&*.?]+$/；确认一致；调用 Auth.changePassword 成功后关闭弹窗 + Toast）；资料/改密收到 401 → Auth.handleUnauthorized 跳登录；修改邮箱校验（发送验证码前 toast 提示空/格式错误；60s 倒计时；提交固定提示邮件服务未接入、不做假修改；打开弹窗时新邮箱输入框留空）；每次打开弹窗重置/回填表单（对齐 Halo 重新挂载）"
+        "initForms: [data-close-modal] 关闭所在弹窗；资料/改密/修改邮箱校验与提交（修改邮箱仍提示未接入）；401 → Auth.handleUnauthorized",
+        "initIdentity / loadTwoFactor / renderTwoFactor: 进入「身份认证」时 GET /api/auth/two_factor.php 渲染当前方式；启用 TOTP → setup_totp 展示密钥/otpauth + confirm_totp；启用邮箱 → enable_email；关闭 → disable（二次确认）",
+        "initDevices / loadDevices / renderDevices: 进入「登录设备」或点刷新时 GET /api/auth/devices.php，渲染当前/历史设备与移除按钮；移除当前设备二次确认后调 removeDevice(id)，wasCurrent=true 时跳登录页；其他设备移除后重拉列表"
       ]
     },
     {
@@ -242,18 +248,19 @@
       "role": "管理后台 /console 页面（Halo 后台布局：左侧分组栏 + 顶栏 + 视图区）",
       "auth_guard": "head 同步加载 auth.js 并调用 Auth.requireAdmin()；未登录 → /login?redirect=…；非 super_admin → /uc/?view=profile&tab=detail",
       "key_nodes": {
-        "sidebar": "#consoleSidebar（品牌 + 导航：总览 / 内容：游戏管理、热门推荐 / 互动：评论审核、用户管理 / 系统：站点设置；底部管理员卡 #adminName/#adminHandle、外观 .console-theme-btn、返回主站、#consoleLogout）",
+        "sidebar": "#consoleSidebar（导航：总览 / 内容：游戏管理、热门推荐 / 互动：评论审核、用户管理 / 系统：风控、站点设置；底部管理员卡、外观、返回主站、退出）",
         "topbar": ".console-topbar > #consoleTitle + .console-topbar-note",
-        "views": ".console-view[data-view-panel=dashboard|games|hot|comments|users|settings]",
+        "views": ".console-view[data-view-panel=dashboard|games|hot|comments|users|risk|settings]",
         "dashboard": "#statGames / #statHot / #statUsers（#statUsersSub） / #statComments / #consoleRecentGames",
-        "users": "#usersSearch / .console-chip[data-user-filter=all|admin|user|disabled] / #usersCount / #usersRefreshBtn / #usersTableBody / #usersPageInfo / #usersPrev / #usersNext",
+        "users": "#usersSearch / .console-chip[data-user-filter=all|admin|user|disabled] / #usersCount / #usersAddBtn / #usersRefreshBtn / #usersTableBody / #usersPageInfo / #usersPrev / #usersNext / #userModal（#userCreateForm）",
         "games": "#gamesSearch / .console-chip[data-filter=all|hot|cool] / #gamesCount / #gamesExportBtn / #gamesResetBtn / #gamesAddBtn / #gamesBatch（#batchHot/#batchCool/#batchDelete）/ #gamesSelectAll / #gamesTableBody / #gamesPageInfo / #gamesPrev / #gamesNext",
         "hot": "#hotCount / #hotList（[data-hot-up] / [data-hot-down] / [data-hot-rm]）",
-        "settings": "#cfgTitle / #cfgSubtitle / #cfgHotData / #cfgAllData / #cfgVersion",
-        "modals": "#gameModal（#gameForm：gameName / gameAuthor / gameImg + #gameImgPreview / gameDesc / gameLink / #gameFormMsg）/ #confirmModal（#confirmTitle/#confirmText/#confirmOk）/ #exportModal（#exportAll / #exportHot / [data-copy]）"
+        "settings": "#suffixCount / #suffixList / #suffixInput / #suffixAddBtn / #suffixMsg；SMTP 表单（#smtpHost/#smtpPort/#smtpSecure/#smtpUsername/#smtpPassword/#smtpFromEmail/#smtpFromName/#smtpPasswordHint/#smtpTestTo/#smtpTestBtn/#smtpStatusTag/#smtpMsg）；#securityForm（#setRequireEmailVerify/#setMaxRequests/#setWindowMinutes/#setBlockMinutes/#setCodeTtl/#setMaxAttempts/#setAllowTotp/#setAllowEmail/#setTwoFactorTtl/#setTotpIssuer/#setRiskEnabled/#setTrustProxy/#securityFormMsg）；下方只读 #cfgTitle/#cfgSubtitle/#cfgHotData/#cfgAllData/#cfgVersion",
+        "risk": "#riskBlockCount / #riskRefreshBtn / #riskIpInput / #riskTypeSelect / #riskMinutesInput / #riskReasonInput / #riskAddBtn / #riskBlocksBody / #riskLogsBody / #riskPolicyInfo",
+        "modals": "#gameModal / #confirmModal / #exportModal / #userModal（#userCreateUsername/#userCreateNickname/#userCreateEmail/#userCreatePassword/#userCreateRole/#userCreateMsg）"
       },
       "responsive": "< 768px 侧边栏转抽屉（#consoleMenuBtn + #consoleScrim）；≤960px 游戏表隐藏作者/简介列、用户表隐藏邮箱/注册时间/最近登录列",
-      "notes": "配色全部走主题变量；全部游戏/热门数量来自 data/*.json；注册用户统计来自 /api/admin/stats.php（gc_users 总数）；待审评论仍显示「–」并标注待评论接口；用户管理已接入 /api/admin/users.php 与 /api/admin/user.php（搜索/筛选/分页/角色/启用禁用）。"
+      "notes": "配色全部走主题变量；游戏/热门仍为静态 JSON + 本地草稿；注册用户统计接入 /api/admin/stats.php；用户管理接入列表/修改/新增用户；站点设置接入邮箱后缀、SMTP/SMTP 测试、安全策略（settings.toml）；风控视图接入 /api/admin/risk.php；待审评论仍占位。"
     },
     {
       "path": "assets/css/console.css",
@@ -282,7 +289,10 @@
         "loadUsers/renderUsers/buildUserRow: GET /api/admin/users.php（q/role/status/page/pageSize=10）；表格渲染用户/邮箱与 UUID/角色/状态/注册时间/最近登录/操作；空态与加载失败提示；当前登录账号显示『当前账号』不可操作",
         "initUsersEvents: 搜索防抖 250ms、筛选 chips（全部/管理员/普通用户/已禁用）、刷新、上一页/下一页、操作按钮二次确认（设为/取消管理员、禁用/启用）",
         "updateUser: POST /api/admin/user.php { id, role?/status? } → 更新行、toast『用户信息已更新』、loadStats 并按当前筛选重拉列表；错误 toast（401 跳登录）",
-        "renderDashboard / renderGames / renderHot / renderSettings: 渲染总览（#statUsers 来自 statsState，评论未接入保持「–」）、表格（每页 8 条）、热门列表、站点设置只读信息"
+        "renderDashboard / renderGames / renderHot / renderSettings: 渲染总览、表格（每页 8 条）、热门列表、站点设置（可编辑安全区 + 静态配置只读）",
+        "loadAdminSettings / fillSettingsForm / applySettingsResponse / saveSuffixes: GET/POST /api/admin/settings.php；后缀 chips 增删；SMTP 表单（密码不回显、留空保持不变）与 smtp_test 测试发信；securityForm 保存并重填",
+        "loadRisk / renderRisk / renderRiskBlocks / renderRiskLogs / renderRiskPolicy: GET /api/admin/risk.php；添加永久/临时黑名单；移除（二次确认弹窗）；展示风控事件日志与当前策略",
+        "initUserCreate / createUser: #userModal 新增用户 POST /api/admin/user_create.php，成功后关闭弹窗、toast、重拉用户与统计"
       ]
     },
     {
@@ -355,7 +365,7 @@
   },
 
   "todo": [
-    "无后端能力清单见 ooi.md（管理员用户/统计、游戏/热门持久化、评论审核、站点设置保存、消息中心、邮件改绑、通知/身份/设备、头像/背景、论坛等）。",
+    "无后端能力清单见 ooi.md（改绑邮箱、游戏/热门持久化、评论审核、消息中心、通知配置、OIDC 绑定、头像/背景、论坛等；2FA/设备/风控/站点安全设置已完成）。",
     "按 agent/plan.md M2 实现纯前端项：/hot 全部游戏页、/about、全站导航搜索（另行排期）。",
     "按 agent/plan.md M3 收敛主题模块（window.Theme）与无障碍优化（另行排期）。",
     "补充真实游戏封面与数据，替换 placeholder.svg。",
@@ -390,8 +400,13 @@
       "session": {"name": "gc_session", "lifetime": "7 天", "cookie": "HttpOnly + SameSite=Lax（HTTPS 自动 Secure）"}
     },
     "tables": {
-      "gc_users": ["id", "uuid(unique)", "username(unique, 小写)", "email(unique, 小写, 可空)", "password_hash(可空)", "display_name(可重复)", "description", "role(user|super_admin)", "status(active|disabled)", "email_verified", "last_login_at", "created_at", "updated_at"],
-      "gc_user_identities": ["id", "user_id", "provider", "issuer", "subject", "email", "created_at", "updated_at", "UNIQUE(provider, issuer, subject)"]
+      "gc_users": ["id", "uuid(unique)", "username(unique, 小写)", "email(unique, 小写, 可空)", "password_hash(可空)", "display_name(可重复)", "description", "role(user|super_admin)", "status(active|disabled)", "email_verified", "two_factor_method(none|totp|email)", "totp_secret", "last_login_at", "created_at", "updated_at"],
+      "gc_user_identities": ["id", "user_id", "provider", "issuer", "subject", "email", "created_at", "updated_at", "UNIQUE(provider, issuer, subject)"],
+      "gc_email_codes": ["id", "email", "purpose(register|login_2fa)", "code_hash", "ip", "attempts", "expires_at", "used_at", "created_at"],
+      "gc_login_devices": ["id", "user_id", "device_hash", "name", "user_agent", "ip", "two_factor_verified", "created_at", "last_seen_at", "last_login_at", "UNIQUE(user_id, device_hash)"],
+      "gc_user_sessions": ["id", "user_id", "device_id", "session_hash(unique)", "ip", "user_agent", "created_at", "last_seen_at", "expires_at", "revoked_at"],
+      "gc_ip_blocks": ["id", "ip(unique)", "type(blacklist|temp)", "reason", "expires_at", "created_by", "created_at", "updated_at"],
+      "gc_risk_logs": ["id", "ip", "event", "detail", "user_id", "created_at"]
     },
     "account_rules": {
       "login_accounts": ["email", "username", "uuid"],
@@ -401,9 +416,14 @@
       "register_auto_login": true
     },
     "endpoints": {
-      "POST /api/auth/register.php": "{ username, email, password, password2?, nickname? } → 201 + user（自动登录）",
-      "POST /api/auth/login.php": "{ account, password } → user（account 可为邮箱/用户名/UUID）",
-      "POST /api/auth/logout.php": "销毁会话",
+      "POST /api/auth/register.php": "{ username, email, password, password2?, nickname?, code? } → 201 + user；受邮箱后缀白名单、邮箱验证码（SMTP 已配置且启用时）与 IP 风控限制",
+      "POST /api/auth/login.php": "{ account, password } → user；2FA 开启且设备未受信任时返回 { requires2fa:true, method:'totp'|'email', email?, message }（account 可为邮箱/用户名/UUID）",
+      "POST /api/auth/two_factor_login.php": "{ action:'verify'|'send_email', code? }；校验通过后信任设备并建立会话",
+      "GET/POST /api/auth/two_factor.php": "登录用户读取 / 修改 2FA：setup_totp / confirm_totp / enable_email / disable",
+      "GET/POST /api/auth/devices.php": "GET → { devices, currentDeviceId }；POST { action:'remove', id } 移除设备并撤销会话（当前设备返回 wasCurrent=true）",
+      "POST /api/auth/email_code.php": "{ email, purpose:'register' } 发送注册验证码；受 IP 频控，超限 429 并自动临时封禁",
+      "GET /api/auth/public-config.php": "公开配置：注册允许后缀、email_verification_required、smtp_configured、two_factor 可用性",
+      "POST /api/auth/logout.php": "撤销当前会话记录并销毁会话（保留设备记录与信任）",
       "GET /api/auth/me.php": "当前用户（未登录 401；?optional=1 返回 200 + user:null）",
       "POST /api/auth/profile.php": "{ displayName, description }（需登录）",
       "POST /api/auth/password.php": "{ oldPassword, newPassword, newPassword2 }（需登录）",
@@ -412,30 +432,117 @@
       "GET /api/oidc/callback.php": "OIDC 回调：换令牌 → JWKS RS256 验签 → iss/aud/exp/nonce → UserInfo(sub 一致) → 关联/创建用户 → 建立会话",
       "GET /api/admin/users.php": "管理员用户列表：q / role(admin|user) / status(active|disabled) / page / pageSize(≤50) → { items, total, page, pageSize, pages }（需管理员，否则 403）",
       "POST /api/admin/user.php": "管理员修改用户 { id, role?(user|super_admin), status?(active|disabled) }；防自降自禁、至少保留一个可用管理员（需管理员 + 同源）",
+      "POST /api/admin/user_create.php": "管理员新增用户 { username, email, password, nickname?, role? }；绕过邮箱后缀白名单与验证码",
+      "GET/POST /api/admin/settings.php": "读取 / 更新 settings.toml：邮箱后缀、SMTP（密码不回显/留空保留/clear_password 清空）、验证码频控、2FA 开关、风控开关",
+      "GET/POST /api/admin/risk.php": "GET → { blocks, logs, policy }；POST { action:'add_blacklist'|'add_temp'|'remove', ip, minutes?, reason? }",
+      "POST /api/admin/smtp_test.php": "{ to } 发送测试邮件；失败返回 502 + message",
       "GET /api/admin/stats.php": "管理员总览统计 { stats: { games, hot, users, pendingComments, commentsReady } }（评论未接入时 commentsReady=false）"
     },
     "security": [
       "password_hash() / password_verify()，password_needs_rehash 自动升级",
-      "登录后 session_regenerate_id(true)；退出销毁会话并清 Cookie",
+      "登录后 session_regenerate_id(true)；同浏览器重新登录先撤销旧会话；退出或移除设备撤销会话并清 Cookie",
       "写接口校验 Origin / Sec-Fetch-Site（同源）+ SameSite=Lax",
       "错误信息统一避免账号枚举（登录失败统一『账号或密码错误』）",
       "前端 localStorage['site-auth'] 仅首屏缓存，不作鉴权依据",
-      "OIDC：state/nonce 一次性校验（600s）+ PKCE S256 + ID Token RS256/JWKS 验签 + UserInfo sub 一致性"
+      "OIDC：state/nonce 一次性校验（600s）+ PKCE S256 + ID Token RS256/JWKS 验签 + UserInfo sub 一致性",
+      "邮箱后缀白名单：普通注册强校验；管理员后台创建用户可绕过",
+      "邮箱验证码：bcrypt 存储、10 分钟有效、最多 5 次尝试、新申请作废旧码；SMTP 使用 ssl/tls/none + AUTH LOGIN/PLAIN",
+      "验证码按 IP 频控（默认 10 分钟 10 次），超限 429 + 自动临时封禁 30 分钟 + 风控日志上报",
+      "IP 封禁拦截普通账号认证流程；管理员账号可在封禁 IP 下登录以解封",
+      "2FA：TOTP（Base32 密钥、otpauth URI）与邮箱验证码；通过后设备信任标记（数据库存 sha256），新设备/被移除设备需重新 2FA",
+      "会话记录校验 session_id 哈希并滑动续期；移除当前设备立即失效并清 gc_device Cookie"
     ],
     "admin_bootstrap": "php api/tools/set_role.php <邮箱|用户名|UUID> super_admin（register 默认角色 user）；/console 用户管理可设置角色 / 启用禁用（不可自降自禁，至少保留一个可用管理员）",
     "frontend": {
-      "assets/js/auth.js": "window.Auth：get / setUser / clearCache / isLoggedIn / isAdmin / isAdminUser / ready / refresh / fetchMe / login(account,password) / register(payload) / logout（成功或 401 清缓存返回 true，其他失败保留登录态返回 false） / updateProfile / changePassword / providers / loginUrl / homeFor / redirectTarget / handleUnauthorized / requireLogin / requireAdmin / safeRedirect；异步守卫给 html 加 .auth-pending 隐藏页面；自动填充公共页面 #account",
-      "login/index.html": "表单 POST /api/auth/login.php；成功后 Auth.redirectTarget(Auth.homeFor(user))（优先 ?redirect= 经 safeRedirect 校验）；已登录访问自动跳转；登录↔注册互链保留 redirect；OIDC 启用时显示「使用 Halo 账号登录」",
-      "register/index.html": "昵称（可重复）字段；POST /api/auth/register.php；成功自动登录并按 redirectTarget / 角色跳转；已登录访问自动跳转；登录↔注册互链保留 redirect",
-      "uc/index.html + uc.js": "真实用户资料（含 UUID 行、角色、注册时间）；资料/改密真实保存，401 统一跳登录；管理中心仅管理员可见；修改邮箱提示暂未开放；退出调用接口并处理失败",
-      "console.js": "管理员信息/退出接入真实会话；普通用户访问 /console 自动回 /uc/；总览注册用户接入 /api/admin/stats.php 真实总数（评论仍占位）；用户管理接入 /api/admin/users.php 与 /api/admin/user.php（搜索/筛选/分页/角色/启用禁用/自保护/二次确认）",
+      "assets/js/auth.js": "window.Auth：get / setUser / clearCache / isLoggedIn / isAdmin / isAdminUser / ready / refresh / fetchMe / login(account,password) / verifyTwoFactor(code) / sendTwoFactorEmail() / register(payload) / publicConfig() / sendEmailCode(email,purpose) / getTwoFactor() / setupTotp() / confirmTotp(code) / enableEmailTwoFactor() / disableTwoFactor() / getDevices() / removeDevice(id) / logout / updateProfile / changePassword / providers",
+      "login/index.html": "登录表单 POST /api/auth/login.php；若 requires2fa 则展示 #twoFactorForm（TOTP/邮箱码、60s 重发、返回登录），调 verifyTwoFactor / sendTwoFactorEmail；成功后 redirectTarget(homeFor(user))",
+      "register/index.html": "读取 publicConfig 显示允许邮箱后缀与邮箱验证码字段；发送验证码 60s 倒计时；提交携带 code；成功自动登录跳转",
+      "uc/index.html + uc.js": "真实用户资料；身份认证支持 TOTP 启用/确认、邮箱 2FA、关闭；登录设备列表/移除并退出；修改邮箱仍未接入；退出调用接口",
+      "console.js": "管理员信息/退出；总览统计；用户管理（含新增用户）；站点设置（后缀 chips、SMTP 与测试、安全策略）；风控（封禁增删、日志、策略）",
       "公共页面": "index / about / bbc / hot / login / register 均引入 auth.js 同步导航账户区"
     },
     "local_run": "run.py（菜单 2 启动 PHP 服务端，菜单 3 启动 demo/serve.py 前端预览，默认端口 8000 可自定义）；或 php -S 127.0.0.1:8000（python demo/serve.py 不执行 PHP，仅静态预览）",
     "known_gaps": [
-      "无后端接口的功能统一登记在 ooi.md：修改电子邮箱（邮件验证码服务）、消息中心、通知配置、身份认证、登录设备、头像/背景、待审评论统计与评论审核、游戏/热门持久化、站点设置保存、论坛等；/console 用户管理与注册用户统计已完成",
+      "无后端接口的功能统一登记在 ooi.md：改绑邮箱（SMTP/验证码基础能力已完成）、消息中心、通知配置、OIDC 身份绑定、头像/背景、待审评论统计与评论审核、游戏/热门持久化、论坛等；2FA、登录设备、站点安全设置、风控、用户管理与注册用户统计已完成",
       "/hot 全部游戏页、/about、导航搜索、主题收敛与无障碍为纯前端待办（见 agent/plan.md M2/M3）"
     ]
+  },
+
+  "security_features": {
+    "version": "0.2.0",
+    "runtime_config": {
+      "file": "api/storage/settings.toml",
+      "gitignored": true,
+      "permission": "0600",
+      "modules": ["api/lib/toml.php", "api/lib/settings.php"],
+      "defaults": {
+        "registration.allowed_email_suffixes": ["gmail.com", "qq.com", "163.com", "126.com"],
+        "registration.require_email_verification": true,
+        "smtp": {"host": "", "port": 465, "secure": "ssl", "username": "", "password": "", "from_email": "", "from_name": "雾港·纸月", "timeout": 15},
+        "email_verify": {"code_ttl_minutes": 10, "max_requests": 10, "window_minutes": 10, "block_minutes": 30, "max_attempts": 5},
+        "two_factor": {"allow_totp": true, "allow_email": true, "code_ttl_minutes": 10, "totp_issuer": "雾港·纸月"},
+        "risk": {"enabled": true, "trust_proxy": false}
+      },
+      "api": {
+        "GET/POST /api/admin/settings.php": "管理员读取/更新配置；SMTP 密码不回显，留空保持，clear_password=true 清空",
+        "POST /api/admin/smtp_test.php": "{ to } 发送测试邮件",
+        "GET /api/auth/public-config.php": "注册允许后缀、是否需要邮箱验证、SMTP 状态、2FA 可用方式"
+      }
+    },
+    "email_suffix_policy": {
+      "normal_register": "仅允许白名单后缀，否则 400 email_suffix_not_allowed",
+      "admin_create": "POST /api/admin/user_create.php 可使用任意合法邮箱并跳过邮箱验证码",
+      "frontend": "register/index.html 读取 public-config 显示后缀提示并本地预校验"
+    },
+    "email_verification": {
+      "endpoint": "POST /api/auth/email_code.php { email, purpose:'register' }",
+      "verify_usage": "register.php 的 code 字段；login_2fa 由 two_factor_login.php 校验",
+      "storage": "gc_email_codes（bcrypt 哈希、过期时间、尝试次数、used_at）",
+      "ttl_minutes": 10,
+      "max_attempts": 5,
+      "rate_limit": "按 IP 统计窗口内 email_code_request 事件；默认 10 分钟 10 次，第 11 次返回 429 email_code_rate_limited 并自动临时封禁 30 分钟 + 风控日志",
+      "smtp": "api/lib/mailer.php（ssl/tls/none，AUTH LOGIN/PLAIN，中文 MIME 编码）"
+    },
+    "two_factor_auth": {
+      "methods": ["totp", "email"],
+      "storage": {"gc_users.two_factor_method": "none|totp|email", "gc_users.totp_secret": "Base32 密钥"},
+      "endpoints": {
+        "POST /api/auth/login.php": "2FA 开启且设备未受信任 → { requires2fa:true, method, email?, message }",
+        "POST /api/auth/two_factor_login.php": "{ action:'verify'|'send_email', code? }；verify 通过后设备标记受信任并建立会话；pending 状态存 $_SESSION['2fa']（600s）",
+        "GET/POST /api/auth/two_factor.php": "读取 / 设置 2FA：setup_totp / confirm_totp / enable_email / disable"
+      },
+      "trusted_device": "gc_login_devices.two_factor_verified=1；通过 2FA 或启用 2FA 时标记当前设备；重新启用/切换 2FA 重置其他设备；disable 重置全部设备",
+      "libraries": ["api/lib/totp.php", "api/lib/device.php"]
+    },
+    "devices_sessions": {
+      "device_cookie": "gc_device（64 位 hex，HttpOnly + SameSite=Lax，1 年；数据库存 sha256）",
+      "session_cookie": "gc_session（HttpOnly + SameSite=Lax；gc_user_sessions 存 session_hash/device_id/expires_at/revoked_at）",
+      "device_name_from_ua": "OS + 浏览器（Windows/Android/iOS/macOS/Linux + Chrome/Edge/Firefox/Safari）",
+      "endpoints": {
+        "GET /api/auth/devices.php": "{ devices:[{id,name,userAgent,ip,trusted,active,sessionCount,current,createdAt,lastSeenAt,lastLoginAt}], currentDeviceId }",
+        "POST /api/auth/devices.php": "{ action:'remove', id } → 撤销该设备会话并删除设备记录；若为当前设备清 Cookie 并返回 wasCurrent=true"
+      },
+      "logout": "撤销当前会话记录但保留设备记录与信任",
+      "frontend": "uc/index.html 登录设备面板（#ucDevicesList / #ucDevicesRefreshBtn）；uc.js loadDevices/renderDevices/removeDevice"
+    },
+    "risk_control": {
+      "ip_source": "gc_client_ip()：默认 REMOTE_ADDR；settings.risk.trust_proxy=true 时读取 X-Forwarded-For",
+      "storage": {"gc_ip_blocks": "ip unique / type blacklist|temp / reason / expires_at / created_by", "gc_risk_logs": "ip / event / detail / user_id / created_at"},
+      "endpoints": {
+        "GET /api/admin/risk.php": "{ blocks, logs, policy:{ email_verify, risk, client_ip } }",
+        "POST /api/admin/risk.php": "action: add_blacklist | add_temp(minutes 1-10080，默认 block_minutes) | remove"
+      },
+      "enforcement": "普通账号 register / email_code / login / two_factor_login 被拦截返回 403 ip_blocked；管理员账号可在封禁 IP 下登录以解封",
+      "auto_block": "邮箱验证码频控超限时若 risk.enabled，自动 temp 封禁该 IP block_minutes（默认 30 分钟）",
+      "events": ["email_code_request", "email_code_rate_limit", "ip_block_added", "ip_blocked_access", "email_code_failed", "email_code_send_failed", "login_failed", "two_factor_failed", "two_factor_changed", "device_removed", "admin_settings_updated", "admin_user_created", "smtp_test_sent", "smtp_test_failed"],
+      "frontend": "console/index.html 风控视图（#riskBlocksBody / #riskLogsBody / #riskPolicyInfo）；console.js loadRisk/renderRisk"
+    },
+    "files_added": [
+      "api/lib/toml.php", "api/lib/settings.php", "api/lib/risk.php", "api/lib/mailer.php", "api/lib/email_code.php", "api/lib/totp.php", "api/lib/device.php",
+      "api/auth/email_code.php", "api/auth/public-config.php", "api/auth/two_factor.php", "api/auth/two_factor_login.php", "api/auth/devices.php",
+      "api/admin/settings.php", "api/admin/risk.php", "api/admin/user_create.php", "api/admin/smtp_test.php"
+    ],
+    "validation": "PHP 7.4 本地测试通过：TOML 往返、TOTP RFC 向量、SMTP 假服务发信、后缀白名单、管理员建号绕过、验证码限流与自动封禁、管理员封禁 IP 下登录/解封、TOTP/邮箱 2FA、设备信任与移除、浏览器界面注册/登录/uc/console 流程"
   },
 
   "oidc_reserved": {

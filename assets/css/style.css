@@ -441,6 +441,41 @@ html.auth-pending body { visibility: hidden; }
   box-shadow: 0 0 0 3px var(--field-focus-ring);
 }
 
+/* 输入框 + 操作按钮（验证码） */
+.field-row { display: flex; align-items: stretch; gap: 8px; }
+.field-row .field-input { flex: 1; min-width: 0; }
+.field-code-btn {
+  flex: none;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--icon-border);
+  background: var(--icon-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.field-code-btn:hover:not(:disabled) { background: var(--icon-hover-bg); color: var(--icon-hover-color); }
+.field-code-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.field-hint { margin: -2px 0 0; font-size: 0.8rem; color: var(--text-muted); }
+
+.auth-form[hidden],
+.auth-links[hidden],
+.btn[hidden] { display: none; }
+
+.auth-2fa-text {
+  margin: 0 0 4px;
+  text-align: center;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.auth-2fa-text strong { color: var(--text); }
+
 .field-error {
   margin: -6px 0 0;
   font-size: 0.88rem;

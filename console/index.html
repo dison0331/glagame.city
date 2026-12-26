@@ -52,6 +52,10 @@
         </a>
 
         <p class="console-nav-label">系统</p>
+        <a class="console-nav-item" href="/console/?view=risk" data-view="risk">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.2 3 7.4 7 8.6 4-1.2 7-4.4 7-8.6V6z"/><path d="M12 8v5M12 16h.01"/></svg>
+          <span>风控</span>
+        </a>
         <a class="console-nav-item" href="/console/?view=settings" data-view="settings">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
           <span>站点设置</span>
@@ -288,6 +292,7 @@
             </div>
             <div class="console-toolbar-actions">
               <span class="console-count" id="usersCount"></span>
+              <button class="console-btn console-btn-primary" id="usersAddBtn" type="button">新增用户</button>
               <button class="console-btn console-btn-ghost" id="usersRefreshBtn" type="button">刷新</button>
             </div>
           </div>
@@ -321,6 +326,58 @@
           <p class="console-note">说明：用户数据来自本站 <code>gc_users</code> 表；可调整角色与启用 / 禁用账号。不能禁用或降级当前登录账号，系统至少保留一个可用管理员；命令行提权仍可使用 <code>php api/tools/set_role.php &lt;账号&gt; super_admin</code>。</p>
         </section>
 
+        <!-- ==================== 风控 ==================== -->
+        <section class="console-view" data-view-panel="risk">
+          <div class="console-toolbar">
+            <div class="console-toolbar-lead">
+              <span class="console-toolbar-title">IP 封禁</span>
+              <span class="console-count" id="riskBlockCount"></span>
+            </div>
+            <div class="console-toolbar-actions">
+              <button class="console-btn console-btn-ghost" id="riskRefreshBtn" type="button">刷新</button>
+            </div>
+          </div>
+
+          <div class="console-card console-settings">
+            <div class="console-settings-body">
+              <div class="console-risk-form">
+                <input class="field-input" id="riskIpInput" type="text" placeholder="IP 地址，如 1.2.3.4" maxlength="45" />
+                <select class="field-input" id="riskTypeSelect">
+                  <option value="temp">临时黑名单</option>
+                  <option value="blacklist">永久黑名单</option>
+                </select>
+                <input class="field-input" id="riskMinutesInput" type="number" min="1" max="10080" value="30" placeholder="时长（分钟）" />
+                <input class="field-input" id="riskReasonInput" type="text" placeholder="原因（选填）" maxlength="200" />
+                <button class="console-btn console-btn-primary" id="riskAddBtn" type="button">添加封禁</button>
+              </div>
+              <p class="console-field-hint">说明：黑名单会在登录、注册、邮箱验证码等认证接口拦截该 IP（403）；验证码频控超限、登录失败、2FA 失败与封禁操作等会记录到下方风控日志。</p>
+            </div>
+            <div class="console-table-wrap">
+              <table class="console-table console-risk-table">
+                <thead>
+                  <tr><th>IP</th><th>类型</th><th>状态</th><th>到期时间</th><th>原因</th><th>添加时间</th><th class="console-th-actions">操作</th></tr>
+                </thead>
+                <tbody id="riskBlocksBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="console-card console-settings">
+            <div class="console-card-head"><h2>风控日志</h2><span class="console-tag">最近 100 条</span></div>
+            <div class="console-table-wrap">
+              <table class="console-table console-risk-logs-table">
+                <thead><tr><th>时间</th><th>IP</th><th>事件</th><th>详情</th></tr></thead>
+                <tbody id="riskLogsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="console-card console-settings">
+            <div class="console-card-head"><h2>当前风控策略</h2></div>
+            <div class="console-settings-body" id="riskPolicyInfo">–</div>
+          </div>
+        </section>
+
         <!-- ==================== 站点设置 ==================== -->
         <section class="console-view" data-view-panel="settings">
           <div class="console-card console-settings">
@@ -333,7 +390,68 @@
               <div class="console-desc-row"><dt>版本号</dt><dd id="cfgVersion">–</dd></div>
             </dl>
           </div>
-          <p class="console-note">站点配置位于 <code>assets/js/config.js</code>，当前为静态只读；接入后端后可在此编辑并保存。</p>
+
+          <div class="console-card console-settings">
+            <div class="console-card-head"><h2>注册邮箱后缀白名单</h2><span class="console-tag" id="suffixCount">0 个</span></div>
+            <div class="console-settings-body">
+              <div class="console-chip-list" id="suffixList"></div>
+              <div class="console-inline-form">
+                <input class="field-input" id="suffixInput" type="text" placeholder="输入邮箱后缀，如 outlook.com" maxlength="100" />
+                <button class="console-btn console-btn-ghost" id="suffixAddBtn" type="button">添加后缀</button>
+              </div>
+              <p class="console-field-hint">普通注册仅允许白名单中的邮箱后缀；管理员在「用户管理」中创建的用户不受此限制。留空表示不限制后缀。</p>
+              <p class="field-error" id="suffixMsg" hidden></p>
+            </div>
+          </div>
+
+          <div class="console-card console-settings">
+            <div class="console-card-head"><h2>SMTP 邮件服务</h2><span class="console-tag" id="smtpStatusTag">未配置</span></div>
+            <form class="console-settings-body" id="smtpForm" novalidate>
+              <div class="console-form-grid">
+                <div class="field"><label class="field-label" for="smtpHost">SMTP 主机</label><input class="field-input" id="smtpHost" type="text" placeholder="smtp.qq.com" maxlength="255" /></div>
+                <div class="field"><label class="field-label" for="smtpPort">端口</label><input class="field-input" id="smtpPort" type="number" min="1" max="65535" value="465" /></div>
+                <div class="field"><label class="field-label" for="smtpSecure">加密方式</label><select class="field-input" id="smtpSecure"><option value="ssl">SSL（通常 465）</option><option value="tls">STARTTLS（通常 587）</option><option value="none">不加密（通常 25）</option></select></div>
+                <div class="field"><label class="field-label" for="smtpUser">用户名（选填）</label><input class="field-input" id="smtpUser" type="text" autocomplete="off" maxlength="255" /></div>
+                <div class="field"><label class="field-label" for="smtpPass">密码 / 授权码</label><input class="field-input" id="smtpPass" type="password" autocomplete="new-password" placeholder="留空保持原密码" /></div>
+                <div class="field"><label class="field-label" for="smtpFromEmail">发件邮箱</label><input class="field-input" id="smtpFromEmail" type="email" placeholder="noreply@example.com" maxlength="100" /></div>
+                <div class="field"><label class="field-label" for="smtpFromName">发件人名称</label><input class="field-input" id="smtpFromName" type="text" maxlength="100" /></div>
+                <div class="field"><label class="field-label" for="smtpTimeout">超时（秒）</label><input class="field-input" id="smtpTimeout" type="number" min="3" max="60" value="15" /></div>
+              </div>
+              <p class="console-field-hint" id="smtpPasswordHint">密码不会回显；留空则保持已保存的密码。配置后注册页才会启用邮箱验证码。</p>
+              <p class="field-error" id="smtpMsg" hidden></p>
+              <div class="console-form-actions">
+                <button class="console-btn console-btn-primary" type="submit">保存 SMTP 设置</button>
+                <span class="console-inline-spacer"></span>
+                <input class="field-input console-test-mail" id="smtpTestTo" type="email" placeholder="测试收件邮箱" maxlength="100" />
+                <button class="console-btn console-btn-ghost" id="smtpTestBtn" type="button">发送测试邮件</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="console-card console-settings">
+            <div class="console-card-head"><h2>验证码与二次验证（2FA）策略</h2></div>
+            <form class="console-settings-body" id="securityForm" novalidate>
+              <div class="console-form-grid">
+                <div class="field"><label class="field-label" for="setRequireEmailVerify"><input type="checkbox" id="setRequireEmailVerify" /> 注册必须邮箱验证码（需 SMTP 已配置）</label></div>
+                <div class="field"><label class="field-label" for="setMaxRequests">验证码申请上限（次）</label><input class="field-input" id="setMaxRequests" type="number" min="1" max="10000" /></div>
+                <div class="field"><label class="field-label" for="setWindowMinutes">统计窗口（分钟）</label><input class="field-input" id="setWindowMinutes" type="number" min="1" max="1440" /></div>
+                <div class="field"><label class="field-label" for="setBlockMinutes">超限临时封禁（分钟）</label><input class="field-input" id="setBlockMinutes" type="number" min="1" max="10080" /></div>
+                <div class="field"><label class="field-label" for="setCodeTtl">邮箱验证码有效期（分钟）</label><input class="field-input" id="setCodeTtl" type="number" min="1" max="1440" /></div>
+                <div class="field"><label class="field-label" for="setMaxAttempts">验证码最多尝试次数</label><input class="field-input" id="setMaxAttempts" type="number" min="1" max="20" /></div>
+                <div class="field"><label class="field-label" for="setAllowTotp"><input type="checkbox" id="setAllowTotp" /> 允许用户使用 2FA 随机码（TOTP）</label></div>
+                <div class="field"><label class="field-label" for="setAllowEmail"><input type="checkbox" id="setAllowEmail" /> 允许用户使用邮箱验证码二次验证</label></div>
+                <div class="field"><label class="field-label" for="setTwoFactorTtl">2FA 邮箱验证码有效期（分钟）</label><input class="field-input" id="setTwoFactorTtl" type="number" min="1" max="60" /></div>
+                <div class="field"><label class="field-label" for="setTotpIssuer">TOTP 发行者名称</label><input class="field-input" id="setTotpIssuer" type="text" maxlength="50" /></div>
+                <div class="field"><label class="field-label" for="setRiskEnabled"><input type="checkbox" id="setRiskEnabled" /> 启用自动风控（验证码超限时自动临时封禁 IP）</label></div>
+                <div class="field"><label class="field-label" for="setTrustProxy"><input type="checkbox" id="setTrustProxy" /> 信任反向代理 X-Forwarded-For（生产反代后开启）</label></div>
+              </div>
+              <p class="field-error" id="securityFormMsg" hidden></p>
+              <div class="console-form-actions">
+                <button class="console-btn console-btn-primary" type="submit">保存验证与风控设置</button>
+              </div>
+            </form>
+          </div>
+          <p class="console-note">以上设置保存在服务器 <code>api/storage/settings.toml</code>（TOML）；站点静态配置位于 <code>assets/js/config.js</code>。</p>
         </section>
       </div>
     </main>
@@ -378,6 +496,50 @@
         <div class="console-modal-foot">
           <button class="console-btn console-btn-primary" type="submit">保存 <span class="console-btn-hint">(Ctrl + ↵)</span></button>
           <button class="console-btn console-btn-ghost" type="button" data-close-game>取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== 新增用户弹窗 ===== -->
+  <div class="console-modal" id="userModal" hidden>
+    <div class="console-modal-backdrop" data-close-user></div>
+    <div class="console-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+      <div class="console-modal-head">
+        <h2 class="console-modal-title" id="userModalTitle">新增用户</h2>
+        <button class="console-modal-close" type="button" data-close-user aria-label="关闭">×</button>
+      </div>
+      <form class="console-modal-form" id="userCreateForm" novalidate>
+        <div class="console-modal-body">
+          <div class="field">
+            <label class="field-label" for="userCreateUsername">用户名 <span class="console-req">*</span></label>
+            <input class="field-input" id="userCreateUsername" type="text" maxlength="32" placeholder="3–32 位，字母 / 数字 / 下划线 / 连字符" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="userCreateNickname">昵称（显示名称）</label>
+            <input class="field-input" id="userCreateNickname" type="text" maxlength="50" placeholder="选填，可重复，默认同用户名" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="userCreateEmail">邮箱 <span class="console-req">*</span></label>
+            <input class="field-input" id="userCreateEmail" type="email" maxlength="100" placeholder="不受注册邮箱后缀白名单限制" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="userCreatePassword">初始密码 <span class="console-req">*</span></label>
+            <input class="field-input" id="userCreatePassword" type="password" autocomplete="new-password" maxlength="257" placeholder="5–257 位，支持字母、数字与 !@#$%^&*.?" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="userCreateRole">角色</label>
+            <select class="field-input" id="userCreateRole">
+              <option value="user">普通用户</option>
+              <option value="super_admin">超级管理员</option>
+            </select>
+          </div>
+          <p class="console-field-hint">管理员创建的用户不受注册邮箱后缀白名单与邮箱验证码限制；创建后可直接用邮箱 / 用户名 / UUID 登录。</p>
+          <p class="field-error" id="userCreateMsg" hidden></p>
+        </div>
+        <div class="console-modal-foot">
+          <button class="console-btn console-btn-primary" type="submit">创建用户</button>
+          <button class="console-btn console-btn-ghost" type="button" data-close-user>取消</button>
         </div>
       </form>
     </div>

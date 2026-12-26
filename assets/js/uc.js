@@ -110,6 +110,8 @@
     $all('.uc-panel').forEach(function (p) {
       p.classList.toggle('is-active', p.getAttribute('data-panel') === name);
     });
+    if (name === 'identity') loadTwoFactor();
+    else if (name === 'devices') loadDevices();
     closeDrawer();
     // 规范 URL：/uc/?view=profile&tab={tab}
     if (!(opts && opts.silent)) {
@@ -368,6 +370,303 @@
     }
 
     renderMessages();
+  }
+
+  /* ---------- 身份认证（二级验证 2FA） ---------- */
+  var twoFactorState = {
+    loaded: false,
+    method: 'none',
+    totpAvailable: true,
+    emailAvailable: false,
+    emailMasked: '',
+    issuer: '雾港·纸月',
+    setupSecret: '',
+    setupUri: ''
+  };
+
+  function set2faMsg(msg, ok) {
+    var el = $('#uc2faMsg');
+    if (!el) return;
+    if (!msg) {
+      el.hidden = true;
+      el.textContent = '';
+      el.classList.remove('uc-saved');
+      return;
+    }
+    el.textContent = msg;
+    el.hidden = false;
+    el.classList.toggle('uc-saved', !!ok);
+  }
+
+  function renderTwoFactor() {
+    var tag = $('#uc2faStatusTag');
+    var text = $('#uc2faStatusText');
+    var totpBtn = $('#uc2faTotpBtn');
+    var emailBtn = $('#uc2faEmailBtn');
+    var emailDesc = $('#uc2faEmailDesc');
+    var disableWrap = $('#uc2faDisableWrap');
+    var method = twoFactorState.method || 'none';
+    var label = method === 'totp' ? '2FA 随机码' : (method === 'email' ? '邮箱验证码' : '未启用');
+    if (tag) {
+      tag.textContent = label;
+      tag.classList.toggle('is-on', method !== 'none');
+    }
+    if (text) {
+      if (method === 'totp') text.textContent = '当前已启用 2FA 随机码（TOTP）。';
+      else if (method === 'email') text.textContent = '当前已启用邮箱验证码：登录时发送至 ' + (twoFactorState.emailMasked || '绑定邮箱') + '。';
+      else text.textContent = '当前未启用二级验证。建议开启以保护账号安全。';
+    }
+    if (totpBtn) {
+      totpBtn.disabled = !twoFactorState.totpAvailable || method === 'totp';
+      totpBtn.textContent = method === 'totp' ? '已启用' : (method === 'none' ? '启用' : '切换为随机码');
+    }
+    if (emailBtn) {
+      var emailAvail = !!twoFactorState.emailAvailable;
+      emailBtn.disabled = !emailAvail || method === 'email';
+      emailBtn.textContent = method === 'email' ? '已启用' : (method === 'none' ? '启用' : '切换为邮箱验证码');
+    }
+    if (emailDesc) {
+      if (twoFactorState.emailMasked) {
+        emailDesc.textContent = '登录时向绑定邮箱 ' + twoFactorState.emailMasked + ' 发送 6 位验证码。';
+      }
+      if (!twoFactorState.emailAvailable) {
+        emailDesc.textContent = '邮箱验证码暂不可用（未配置 SMTP 或管理员已关闭该方式）。';
+      }
+    }
+    if (disableWrap) disableWrap.hidden = method === 'none';
+  }
+
+  function loadTwoFactor() {
+    if (!window.Auth || !window.Auth.getTwoFactor) return;
+    window.Auth.getTwoFactor().then(function (tf) {
+      twoFactorState.loaded = true;
+      twoFactorState.method = tf.method || 'none';
+      twoFactorState.totpAvailable = tf.totp_available !== false;
+      twoFactorState.emailAvailable = !!tf.email_available;
+      twoFactorState.emailMasked = tf.email_masked || '';
+      twoFactorState.issuer = tf.totp_issuer || '雾港·纸月';
+      renderTwoFactor();
+    }).catch(function (err) {
+      if (window.Auth && window.Auth.handleUnauthorized && window.Auth.handleUnauthorized(err)) return;
+      set2faMsg(err && err.message ? err.message : '加载二级验证配置失败', false);
+    });
+  }
+
+  function initIdentity() {
+    var totpBtn = $('#uc2faTotpBtn');
+    if (totpBtn) {
+      totpBtn.addEventListener('click', function () {
+        set2faMsg('');
+        if (!window.Auth || !window.Auth.setupTotp) return;
+        totpBtn.disabled = true;
+        window.Auth.setupTotp().then(function (data) {
+          totpBtn.disabled = false;
+          twoFactorState.setupSecret = data.secret || '';
+          twoFactorState.setupUri = data.otpauth_uri || '';
+          var secretEl = $('#ucTotpSecret');
+          if (secretEl) secretEl.textContent = twoFactorState.setupSecret;
+          var uriLink = $('#ucTotpUriLink');
+          if (uriLink) {
+            uriLink.href = twoFactorState.setupUri || '#';
+            uriLink.textContent = twoFactorState.setupUri || 'otpauth 链接';
+          }
+          var setup = $('#ucTotpSetup');
+          if (setup) setup.hidden = false;
+          var code = $('#ucTotpCode');
+          if (code) { code.value = ''; code.focus(); }
+        }).catch(function (err) {
+          totpBtn.disabled = false;
+          if (window.Auth && window.Auth.handleUnauthorized && window.Auth.handleUnauthorized(err)) return;
+          set2faMsg(err && err.message ? err.message : '生成 2FA 密钥失败', false);
+        });
+      });
+    }
+
+    var confirmBtn = $('#ucTotpConfirmBtn');
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', function () {
+        set2faMsg('');
+        var codeEl = $('#ucTotpCode');
+        var code = codeEl ? (codeEl.value || '').trim() : '';
+        if (!/^\d{6}$/.test(code)) {
+          set2faMsg('请输入 6 位数字验证码', false);
+          if (codeEl) codeEl.focus();
+          return;
+        }
+        if (!window.Auth || !window.Auth.confirmTotp) return;
+        confirmBtn.disabled = true;
+        window.Auth.confirmTotp(code).then(function () {
+          confirmBtn.disabled = false;
+          twoFactorState.setupSecret = '';
+          twoFactorState.setupUri = '';
+          var setup = $('#ucTotpSetup');
+          if (setup) setup.hidden = true;
+          loadTwoFactor();
+          toast('已开启 2FA 随机码');
+        }).catch(function (err) {
+          confirmBtn.disabled = false;
+          if (window.Auth && window.Auth.handleUnauthorized && window.Auth.handleUnauthorized(err)) return;
+          set2faMsg(err && err.message ? err.message : '验证失败', false);
+        });
+      });
+    }
+
+    var cancelBtn = $('#ucTotpCancelBtn');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        var setup = $('#ucTotpSetup');
+        if (setup) setup.hidden = true;
+        set2faMsg('');
+      });
+    }
+
+    var copyBtn = $('#ucTotpCopyBtn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        var secret = twoFactorState.setupSecret || '';
+        if (!secret) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(secret).then(function () { toast('密钥已复制'); }, function () { toast('复制失败，请手动复制'); });
+        } else {
+          toast('请手动复制密钥');
+        }
+      });
+    }
+
+    var emailBtn = $('#uc2faEmailBtn');
+    if (emailBtn) {
+      emailBtn.addEventListener('click', function () {
+        set2faMsg('');
+        if (!window.Auth || !window.Auth.enableEmailTwoFactor) return;
+        emailBtn.disabled = true;
+        window.Auth.enableEmailTwoFactor().then(function () {
+          emailBtn.disabled = false;
+          loadTwoFactor();
+          toast('已开启邮箱验证码二次验证');
+        }).catch(function (err) {
+          emailBtn.disabled = false;
+          if (window.Auth && window.Auth.handleUnauthorized && window.Auth.handleUnauthorized(err)) return;
+          set2faMsg(err && err.message ? err.message : '启用失败', false);
+        });
+      });
+    }
+
+    var disableBtn = $('#uc2faDisableBtn');
+    if (disableBtn) {
+      disableBtn.addEventListener('click', function () {
+        if (!window.Auth || !window.Auth.disableTwoFactor) return;
+        if (!window.confirm('确定关闭二级验证吗？关闭后新设备登录将不再需要二次验证。')) return;
+        set2faMsg('');
+        disableBtn.disabled = true;
+        window.Auth.disableTwoFactor().then(function () {
+          disableBtn.disabled = false;
+          loadTwoFactor();
+          toast('已关闭二级验证');
+        }).catch(function (err) {
+          disableBtn.disabled = false;
+          if (window.Auth && window.Auth.handleUnauthorized && window.Auth.handleUnauthorized(err)) return;
+          set2faMsg(err && err.message ? err.message : '关闭失败', false);
+        });
+      });
+    }
+  }
+
+  /* ---------- 登录设备 ---------- */
+  function renderDevices(data) {
+    var wrap = $('#ucDevicesList');
+    if (!wrap) return;
+    wrap.textContent = '';
+    var list = (data && data.devices) || [];
+    if (!list.length) {
+      wrap.appendChild(msgEl('p', 'uc-device-empty', '暂无登录设备记录'));
+      return;
+    }
+    list.forEach(function (d) {
+      var item = msgEl('div', 'uc-device-item');
+      var icon = msgEl('span', 'uc-device-icon', '🖥');
+      icon.setAttribute('aria-hidden', 'true');
+      item.appendChild(icon);
+
+      var info = msgEl('div', 'uc-device-info');
+      var name = msgEl('div', 'uc-device-name');
+      name.appendChild(msgEl('span', '', d.name || '未知设备'));
+      if (d.current) name.appendChild(msgEl('span', 'uc-device-badge uc-device-badge-current', '当前设备'));
+      if (d.active) name.appendChild(msgEl('span', 'uc-device-badge uc-device-badge-active', '在线'));
+      else name.appendChild(msgEl('span', 'uc-device-badge', '历史设备'));
+      if (d.trusted) name.appendChild(msgEl('span', 'uc-device-badge uc-device-badge-trusted', '已通过二次验证'));
+      info.appendChild(name);
+
+      var metaParts = [];
+      if (d.ip) metaParts.push('IP：' + d.ip);
+      metaParts.push('最近活动：' + (d.lastSeenAt || '—'));
+      if (d.createdAt) metaParts.push('首次登录：' + d.createdAt);
+      if (d.lastLoginAt) metaParts.push('最近登录：' + d.lastLoginAt);
+      info.appendChild(msgEl('div', 'uc-device-meta', metaParts.join(' · ')));
+      if (d.userAgent) {
+        var ua = msgEl('div', 'uc-device-meta', d.userAgent);
+        ua.title = d.userAgent;
+        info.appendChild(ua);
+      }
+      item.appendChild(info);
+
+      var actions = msgEl('div', 'uc-device-actions');
+      var rm = msgEl('button', 'uc-btn uc-btn-ghost uc-btn-sm' + (d.current ? ' uc-btn-danger' : ''), d.current ? '移除并退出' : '移除');
+      rm.type = 'button';
+      rm.setAttribute('data-device-remove', String(d.id));
+      actions.appendChild(rm);
+      item.appendChild(actions);
+      wrap.appendChild(item);
+    });
+  }
+
+  function loadDevices() {
+    if (!window.Auth || !window.Auth.getDevices) return;
+    var wrap = $('#ucDevicesList');
+    if (wrap) {
+      wrap.textContent = '';
+      wrap.appendChild(msgEl('p', 'uc-device-empty', '正在加载登录设备…'));
+    }
+    window.Auth.getDevices().then(function (data) {
+      renderDevices(data);
+    }).catch(function (err) {
+      if (window.Auth && window.Auth.handleUnauthorized && window.Auth.handleUnauthorized(err)) return;
+      if (wrap) {
+        wrap.textContent = '';
+        wrap.appendChild(msgEl('p', 'uc-device-empty', err && err.message ? err.message : '加载登录设备失败'));
+      }
+    });
+  }
+
+  function initDevices() {
+    var refresh = $('#ucDevicesRefreshBtn');
+    if (refresh) refresh.addEventListener('click', loadDevices);
+    var list = $('#ucDevicesList');
+    if (list) {
+      list.addEventListener('click', function (e) {
+        var btn = (e.target && e.target.closest) ? e.target.closest('[data-device-remove]') : null;
+        if (!btn) return;
+        var id = btn.getAttribute('data-device-remove');
+        var isCurrent = (btn.textContent || '').indexOf('退出') >= 0;
+        var msg = isCurrent
+          ? '移除当前设备将退出登录，确定继续吗？'
+          : '确定移除该设备吗？移除后该设备需重新登录并进行二次验证。';
+        if (!window.confirm(msg)) return;
+        if (!window.Auth || !window.Auth.removeDevice) return;
+        btn.disabled = true;
+        window.Auth.removeDevice(id).then(function (data) {
+          if (data && data.wasCurrent) {
+            window.location.href = '/login';
+            return;
+          }
+          toast('设备已移除');
+          loadDevices();
+        }).catch(function (err) {
+          btn.disabled = false;
+          if (window.Auth && window.Auth.handleUnauthorized && window.Auth.handleUnauthorized(err)) return;
+          toast(err && err.message ? err.message : '移除设备失败');
+        });
+      });
+    }
   }
 
   /* ---------- 退出登录 ---------- */
@@ -816,6 +1115,8 @@
   function boot() {
     initDrawer();
     initUser();
+    initIdentity();
+    initDevices();
     initTabs();
     initViewNav();
     initMessages();

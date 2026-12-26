@@ -259,9 +259,9 @@ jjwd/                         交接文档（就是本目录）
 
 ### 视图与路由
 
-- 默认 `/console/?view=dashboard`；支持 `dashboard / games / hot / comments / users / settings`。
+- 默认 `/console/?view=dashboard`；支持 `dashboard / games / hot / comments / users / risk / settings`。
 - 地址自动规范化：`/console`、`/console/index.html` → `/console/`，缺省 `view` 补 `dashboard`；标签切换用 `pushState`，`popstate` 还原。
-- 左侧栏：品牌「雾港·纸月 / 管理后台」；导航分组：总览、内容（游戏管理 / 热门推荐）、互动（评论审核 / 用户管理）、系统（站点设置）；底部管理员卡片（显示 `Auth.ready()` 返回的当前登录用户显示名与 `@用户名`）、外观三态切换、返回主站、退出登录。
+- 左侧栏：品牌「雾港·纸月 / 管理后台」；导航分组：总览、内容（游戏管理 / 热门推荐）、互动（评论审核 / 用户管理）、系统（风控 / 站点设置）；底部管理员卡片（显示 `Auth.ready()` 返回的当前登录用户显示名与 `@用户名`）、外观三态切换、返回主站、退出登录。
 
 ### 各视图功能
 
@@ -274,13 +274,14 @@ jjwd/                         交接文档（就是本目录）
 - **热门推荐**：按 `hot.json` 顺序列出热门游戏，支持上移/下移调整顺序、移除热门；空态提示去游戏管理开启热门。
 - **评论审核**：占位空态（待自建 PHP 后端接入）。
 - **用户管理**：已接入真实接口（`GET /api/admin/users.php`、`POST /api/admin/user.php`）：表格展示用户（头像 + 显示名称 + `@用户名`）、邮箱 / UUID、角色、状态、注册时间、最近登录、操作；支持搜索（防抖）、筛选全部/管理员/普通用户/已禁用、每页 10 条分页与刷新；可设为管理员/取消管理员、禁用/启用（均二次确认）；当前登录账号显示「当前账号」不可操作；后端额外保护不能自降自禁、至少保留一个可用管理员；401 统一跳登录，其余错误 toast 提示。
-- **站点设置**：只读展示 `window.SITE_CONFIG` 的站点标题、副标题、热门/全部数据地址、版本号。
+- **站点设置**：上半区可编辑邮箱后缀白名单、SMTP 配置与测试发信、验证码频控 / 2FA / 风控策略（写入 `api/storage/settings.toml`）；下方仍只读展示 `window.SITE_CONFIG` 的站点标题、副标题、数据地址、版本号。
+- **风控（0.2.0 新增）**：展示当前策略摘要、IP 永久/临时黑名单列表（支持添加与二次确认移除）、最近风控日志（验证码申请、频控超限、封禁拦截、登录失败、2FA 失败、设备移除等），管理员账号可在封禁 IP 下登录以解封。
 
 ### 约定与说明
 
 - 窄屏 `< 768px` 侧边栏转抽屉（汉堡按钮 + 遮罩）；统计卡 2 列；`≤ 960px` 时表格隐藏作者/简介两列，保证热门开关与操作列可见；视口高度 `≤ 660px` 时压缩侧栏间距。
 - 主题切换与全站共用 `localStorage['site-theme']`，支持系统实时跟随。
-- 游戏增删改/热门顺序仍仅保存在浏览器草稿（导出 JSON 后需手动替换 `data/*.json`）；用户注册登录、个人资料、管理员用户管理与注册用户统计已接入真实 PHP 后端（见第十三/十四节）；**仍无后端接口的能力统一登记在仓库根目录 `ooi.md`**（评论与待审评论统计、站点设置写入、消息、邮件改绑等），前端不伪造数据。
+- 游戏增删改/热门顺序仍仅保存在浏览器草稿（导出 JSON 后需手动替换 `data/*.json`）；用户注册登录、个人资料、管理员用户管理与注册用户统计、站点安全设置与风控已接入真实 PHP 后端（见第十三/十四/十五节）；**仍无后端接口的能力统一登记在仓库根目录 `ooi.md`**（评论与待审评论统计、改绑邮箱、消息、通知配置等），前端不伪造数据。
 
 ---
 
@@ -352,3 +353,59 @@ jjwd/                         交接文档（就是本目录）
 - 不能降级或禁用当前登录账号；系统至少保留一个可用管理员；禁用用户后其已有会话在下次请求校验时自动失效。
 - 前端 `/console` 用户管理页调用上述接口；总览注册用户取 `stats.users`；待审评论仍为占位。
 - 未实现的可选后续：用户详情、重置密码、强制下线、查看 OIDC 绑定。
+
+---
+
+## 十五、安全能力：邮箱白名单 / SMTP / 2FA / 设备 / 风控（2026-12-26，0.2.0）
+
+> 新增后端文件：`api/lib/{toml,settings,risk,mailer,email_code,totp,device}.php`；
+> 新增接口：`api/auth/{email_code,public-config,two_factor,two_factor_login,devices}.php`、`api/admin/{settings,risk,user_create,smtp_test}.php`；
+> 前端改动：`register/index.html`、`login/index.html`、`uc/index.html`、`console/index.html` 及相关 CSS/JS。
+
+### 1. 运行期配置（`api/storage/settings.toml`）
+
+- PHP 7.4 没有内置 TOML 扩展，项目在 `api/lib/toml.php` 实现了精简的 TOML 读写（标量、数组、注释、引号转义）；配置只在服务端读写，文件权限 0600 且目录已禁止公网访问，不会进入 Git。
+- 默认值：
+  - 注册邮箱后缀：`gmail.com`、`qq.com`、`163.com`、`126.com`；`require_email_verification = true`（只有 SMTP 已配置时才真正要求验证码）。
+  - SMTP：端口 465、`ssl`、发件名「雾港·纸月」、超时 15 秒。
+  - 验证码：10 分钟内最多 10 次；超限封 IP 30 分钟；验证码有效期 10 分钟、最多尝试 5 次。
+  - 2FA：允许 TOTP 与邮箱验证码；`totp_issuer = 雾港·纸月`。
+  - 风控：默认开启；`trust_proxy = false`（只信 `REMOTE_ADDR`，放到反向代理后才打开信任 `X-Forwarded-For`）。
+- 后台 `/console` →「站点设置」可视化修改；SMTP 密码不回显（留空保持不变，可显式清空）；测试发信调用 `/api/admin/smtp_test.php`。
+
+### 2. 邮箱后缀限制与验证码
+
+- 普通注册：前端读取 `/api/auth/public-config.php` 提示允许后缀；后端 `register.php` 强校验（`email_suffix_not_allowed`），并校验邮箱验证码（`email_code_required`）。
+- 管理员新增用户（`/api/admin/user_create.php`）：可用任意合法邮箱，不校验后缀、不发验证码，直接建号。
+- 邮箱验证码：`api/lib/email_code.php` 生成 6 位随机码，bcrypt 存库；新申请作废旧码；过期 / 错误次数超限自动失效；SMTP 发送失败会记风控日志并返回可见错误。
+- 频控：按 IP 统计窗口内 `email_code_request` 事件，超过上限返回 429，风险开时自动加临时黑名单并写 `email_code_rate_limit` / `ip_block_added` 日志。默认正好允许 10 次请求，第 11 次触发封禁。
+
+### 3. 2FA（`/uc` →「身份认证」）
+
+- 两种方式：
+  - **TOTP 随机码**：`setup_totp` 生成 Base32 密钥并展示密钥 / `otpauth://` 链接；输入验证器 6 位码 `confirm_totp` 后生效。
+  - **邮箱验证码**：`enable_email` 直接切换，登录时向绑定邮箱发送 6 位码。
+  - 关闭（`disable`）会清空 TOTP 密钥，并重置所有设备信任标记。
+- 登录流程：`login.php` 密码验证通过后，若账号开启 2FA 且当前设备未标记受信任，则返回 `{ requires2fa: true, method, email?, message }`；前端展示二次验证表单，调用 `two_factor_login.php`（`verify` / `send_email`）。
+- 通过验证后：设备标记 `two_factor_verified = 1`（受信任），建立会话；下次同一设备登录跳过 2FA。开启 / 切换 2FA 时当前设备自动信任，其他设备信任会被重置。
+- 登录页 2FA 表单支持 TOTP 或邮箱验证码、邮箱重发（60s 倒计时）、返回登录；验证码错误会累加尝试次数并写 `two_factor_failed` 日志。
+
+### 4. 登录设备与会话
+
+- 设备 Cookie：`gc_device`（64 位十六进制随机 token，HttpOnly + SameSite=Lax，1 年）；数据库只存 sha256。设备名按 UA 简单识别（Windows / Android / iOS / macOS / Linux + Chrome / Edge / Firefox / Safari）。
+- 会话表 `gc_user_sessions`：每次登录写入一条记录（hash(session_id)、设备、IP、UA、过期时间、撤销时间）；每次请求校验未撤销、未过期、session_id 匹配，并滑动续期。
+- `/uc` →「登录设备」：列出当前设备与历史设备（设备名、当前/在线/受信任徽章、IP、最近活动、首次登录、最近登录、UA）；移除设备会撤销其会话、删除设备记录，若移除的是当前设备则立即清理登录 Cookie 并跳登录页。
+- 退出登录会撤销当前会话记录但**保留设备记录与信任**；同一浏览器切换账号重新登录时会撤销旧会话记录，避免设备列表残留“在线”。
+
+### 5. 风控与封禁
+
+- `api/lib/risk.php`：获取客户端 IP（默认 `REMOTE_ADDR`，可选信任反代）、写风控日志 `gc_risk_logs`、维护 `gc_ip_blocks`。
+- 封禁类型：永久黑名单（`blacklist`，无过期时间）与临时黑名单（`temp`，1–10080 分钟）；后台风控面板可添加 / 移除。
+- 拦截范围：普通账号的注册、邮箱验证码申请、登录、2FA 登录校验；管理员账号可在封禁 IP 下登录后台以处理风控 / 解封。
+- 风控日志事件：`email_code_request`、`email_code_rate_limit`、`ip_block_added`、`ip_blocked_access`、`email_code_failed`、`email_code_send_failed`、`login_failed`、`two_factor_failed`、`two_factor_changed`、`device_removed`、`admin_settings_updated`、`admin_user_created`、`smtp_test_sent/failed` 等。
+
+### 6. 验证与测试环境提醒
+
+- 测试 SMTP 可用本地假 SMTP 服务（明文模式 `secure = none`），但不要将 `secure = none` 用于生产。
+- 本地测试风控时注意：自动临时封禁以 IP 为单位，会同时拦截本机其他普通账号的认证请求；管理员不受限，可直接登录后台移除封禁。
+- `api/storage/users.sqlite`、`api/storage/settings.toml` 均为运行期文件，不要提交到 Git。

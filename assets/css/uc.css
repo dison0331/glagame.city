@@ -822,6 +822,127 @@
 }
 .uc-btn-ghost:hover { background: var(--icon-hover-bg); }
 .uc-btn-hint { font-size: 0.78rem; font-weight: 500; opacity: 0.85; }
+.uc-btn-sm { padding: 6px 11px; font-size: 0.78rem; }
+.uc-btn-danger { color: var(--danger); border-color: var(--danger); }
+.uc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ---------------- 身份认证（2FA） ---------------- */
+.uc-card-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.uc-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--icon-bg);
+  border: 1px solid var(--icon-border);
+  white-space: nowrap;
+}
+.uc-tag.is-on { color: var(--success); }
+.uc-2fa-body { margin-top: 16px; display: flex; flex-direction: column; gap: 14px; }
+.uc-2fa-options { display: flex; flex-direction: column; gap: 10px; }
+.uc-2fa-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--icon-bg);
+}
+.uc-2fa-option-info { min-width: 0; }
+.uc-2fa-option-title { margin: 0; font-size: 0.88rem; font-weight: 600; color: var(--text); }
+.uc-2fa-option-desc { margin: 4px 0 0; font-size: 0.78rem; line-height: 1.6; color: var(--text-muted); }
+.uc-2fa-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card-bg);
+}
+.uc-2fa-secret { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.82rem; color: var(--text-muted); }
+.uc-2fa-secret code {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--icon-bg);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all;
+}
+.uc-2fa-uri { margin: 0; font-size: 0.82rem; }
+.uc-2fa-uri a { color: var(--accent); word-break: break-all; }
+.uc-2fa-confirm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.uc-2fa-confirm-row .field-input { flex: 1; min-width: 140px; padding: 8px 12px; }
+.uc-2fa-disable-wrap { padding-top: 4px; }
+.uc-2fa-setup[hidden],
+.uc-2fa-disable-wrap[hidden] { display: none; }
+
+/* ---------------- 登录设备 ---------------- */
+.uc-device-list { margin-top: 16px; }
+.uc-device-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.uc-device-item:first-child { padding-top: 0; }
+.uc-device-item:last-child { border-bottom: none; padding-bottom: 0; }
+.uc-device-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  background: var(--theme-active-bg);
+}
+.uc-device-info { flex: 1; min-width: 0; }
+.uc-device-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.uc-device-meta {
+  margin-top: 4px;
+  font-size: 0.78rem;
+  line-height: 1.65;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+.uc-device-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.5;
+  background: var(--icon-bg);
+  border: 1px solid var(--icon-border);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.uc-device-badge-current { color: var(--accent); background: var(--theme-active-bg); }
+.uc-device-badge-active { color: var(--success); }
+.uc-device-badge-trusted { color: var(--text); }
+.uc-device-actions { flex: none; }
+.uc-device-empty { padding: 16px 0; font-size: 0.86rem; color: var(--text-muted); }
 
 /* ---------------- 轻提示 ---------------- */
 .uc-toast {

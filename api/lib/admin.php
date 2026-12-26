@@ -213,3 +213,208 @@ function gc_admin_stats(): array
         'commentsReady' => false,
     ];
 }
+
+/* ------------------------------------------------------------------ */
+/* 站点设置（TOML 落盘）                                                */
+/* ------------------------------------------------------------------ */
+
+function gc_admin_settings_view(): array
+{
+    $settings = gc_settings_load();
+    $smtp = $settings['smtp'];
+    $hasPassword = (string)($smtp['password'] ?? '') !== '';
+    $smtp['password'] = '';
+    $smtp['hasPassword'] = $hasPassword;
+    return [
+        'registration' => $settings['registration'],
+        'smtp' => $smtp,
+        'email_verify' => $settings['email_verify'],
+        'two_factor' => $settings['two_factor'],
+        'risk' => $settings['risk'],
+    ];
+}
+
+function gc_admin_settings_update(array $input): array
+{
+    $current = gc_settings_load();
+
+    if (isset($input['registration']) && is_array($input['registration'])) {
+        $reg = $input['registration'];
+        if (array_key_exists('allowed_email_suffixes', $reg)) {
+            $raw = is_array($reg['allowed_email_suffixes']) ? $reg['allowed_email_suffixes'] : preg_split('/[\s,;]+/', (string)$reg['allowed_email_suffixes']);
+            $current['registration']['allowed_email_suffixes'] = gc_normalize_suffix_list(is_array($raw) ? $raw : []);
+        }
+        if (array_key_exists('require_email_verification', $reg)) {
+            $current['registration']['require_email_verification'] = (bool)$reg['require_email_verification'];
+        }
+    }
+
+    if (isset($input['smtp']) && is_array($input['smtp'])) {
+        $smtp = $input['smtp'];
+        if (array_key_exists('host', $smtp)) {
+            $host = trim((string)$smtp['host']);
+            if (strlen($host) > 255) {
+                gc_fail('SMTP 主机长度不能超过 255', 400, 'validation_error');
+            }
+            $current['smtp']['host'] = $host;
+        }
+        if (array_key_exists('port', $smtp)) {
+            $port = (int)$smtp['port'];
+            if ($port < 1 || $port > 65535) {
+                gc_fail('SMTP 端口需为 1–65535', 400, 'validation_error');
+            }
+            $current['smtp']['port'] = $port;
+        }
+        if (array_key_exists('secure', $smtp)) {
+            $secure = strtolower(trim((string)$smtp['secure']));
+            if (!in_array($secure, ['ssl', 'tls', 'none'], true)) {
+                gc_fail('SMTP 加密方式无效', 400, 'validation_error');
+            }
+            $current['smtp']['secure'] = $secure;
+        }
+        if (array_key_exists('username', $smtp)) {
+            $current['smtp']['username'] = trim((string)$smtp['username']);
+        }
+        if (!empty($smtp['clear_password'])) {
+            $current['smtp']['password'] = '';
+        } elseif (array_key_exists('password', $smtp) && (string)$smtp['password'] !== '') {
+            $current['smtp']['password'] = (string)$smtp['password'];
+        }
+        if (array_key_exists('from_email', $smtp)) {
+            $fromEmail = trim((string)$smtp['from_email']);
+            if ($fromEmail !== '' && filter_var($fromEmail, FILTER_VALIDATE_EMAIL) === false) {
+                gc_fail('发件邮箱格式不正确', 400, 'validation_error');
+            }
+            $current['smtp']['from_email'] = $fromEmail;
+        }
+        if (array_key_exists('from_name', $smtp)) {
+            $current['smtp']['from_name'] = mb_substr(trim((string)$smtp['from_name']), 0, 100, 'UTF-8');
+        }
+        if (array_key_exists('timeout', $smtp)) {
+            $timeout = (int)$smtp['timeout'];
+            $current['smtp']['timeout'] = max(3, min(60, $timeout));
+        }
+    }
+
+    if (isset($input['email_verify']) && is_array($input['email_verify'])) {
+        $ev = $input['email_verify'];
+        $limits = [
+            'code_ttl_minutes' => [1, 1440],
+            'max_requests' => [1, 10000],
+            'window_minutes' => [1, 1440],
+            'block_minutes' => [1, 10080],
+            'max_attempts' => [1, 20],
+        ];
+        foreach ($limits as $key => $range) {
+            if (array_key_exists($key, $ev)) {
+                $val = (int)$ev[$key];
+                if ($val < $range[0] || $val > $range[1]) {
+                    gc_fail('邮件验证参数超出范围：' . $key, 400, 'validation_error');
+                }
+                $current['email_verify'][$key] = $val;
+            }
+        }
+    }
+
+    if (isset($input['two_factor']) && is_array($input['two_factor'])) {
+        $tf = $input['two_factor'];
+        foreach (['allow_totp', 'allow_email'] as $key) {
+            if (array_key_exists($key, $tf)) {
+                $current['two_factor'][$key] = (bool)$tf[$key];
+            }
+        }
+        if (array_key_exists('code_ttl_minutes', $tf)) {
+            $val = (int)$tf['code_ttl_minutes'];
+            if ($val < 1 || $val > 60) {
+                gc_fail('2FA 验证码有效期需为 1–60 分钟', 400, 'validation_error');
+            }
+            $current['two_factor']['code_ttl_minutes'] = $val;
+        }
+        if (array_key_exists('totp_issuer', $tf)) {
+            $issuer = trim((string)$tf['totp_issuer']);
+            $current['two_factor']['totp_issuer'] = $issuer !== '' ? mb_substr($issuer, 0, 50, 'UTF-8') : '雾港·纸月';
+        }
+    }
+
+    if (isset($input['risk']) && is_array($input['risk'])) {
+        $risk = $input['risk'];
+        foreach (['enabled', 'trust_proxy'] as $key) {
+            if (array_key_exists($key, $risk)) {
+                $current['risk'][$key] = (bool)$risk[$key];
+            }
+        }
+    }
+
+    if (!gc_settings_save($current)) {
+        gc_fail('设置保存失败，请检查 api/storage 目录是否可写', 500, 'settings_save_failed');
+    }
+    return gc_admin_settings_view();
+}
+
+/* ------------------------------------------------------------------ */
+/* 管理员创建用户（不受注册邮箱后缀白名单限制）                          */
+/* ------------------------------------------------------------------ */
+
+function gc_admin_create_user(array $input, int $actorId): array
+{
+    $username = gc_normalize_username((string)($input['username'] ?? ''));
+    $email = gc_normalize_email((string)($input['email'] ?? ''));
+    $password = (string)($input['password'] ?? '');
+    $password2 = array_key_exists('password2', $input) ? (string)$input['password2'] : null;
+    $nickname = trim((string)($input['nickname'] ?? ($input['displayName'] ?? '')));
+    $role = strtolower(trim((string)($input['role'] ?? 'user')));
+    $status = strtolower(trim((string)($input['status'] ?? 'active')));
+
+    if (!in_array($role, ['user', 'super_admin'], true)) {
+        gc_fail('无效的角色值', 400, 'invalid_role');
+    }
+    if (!in_array($status, ['active', 'disabled'], true)) {
+        gc_fail('无效的状态值', 400, 'invalid_status');
+    }
+    $error = gc_validate_username($username);
+    if ($error === null) {
+        $error = gc_validate_email($email);
+    }
+    if ($error === null) {
+        $error = gc_validate_password($password);
+    }
+    if ($error === null && $password2 !== null && $password2 !== '' && $password !== $password2) {
+        $error = '两次输入的密码不一致';
+    }
+    if ($error === null && $nickname !== '') {
+        $error = gc_validate_nickname($nickname);
+    }
+    if ($error !== null) {
+        gc_fail($error, 400, 'validation_error');
+    }
+    if ($nickname === '') {
+        $nickname = $username;
+    }
+    if (gc_username_exists($username)) {
+        gc_fail('该用户名已被注册', 409, 'username_taken');
+    }
+    if (gc_email_exists($email)) {
+        gc_fail('该邮箱已被注册', 409, 'email_taken');
+    }
+
+    try {
+        $row = gc_create_user([
+            'uuid' => gc_uuid_v4(),
+            'username' => $username,
+            'email' => $email,
+            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+            'display_name' => $nickname,
+            'description' => '',
+            'role' => $role,
+            'status' => $status,
+            'email_verified' => 0,
+        ]);
+    } catch (PDOException $e) {
+        if ((string)$e->getCode() === '23000') {
+            gc_fail('用户名或邮箱已被注册', 409, 'account_taken');
+        }
+        gc_fail('创建用户失败，请稍后重试', 500, 'user_create_failed');
+    }
+    gc_risk_log('admin_user_created', 'by=' . $actorId . ';username=' . $username . ';role=' . $role, null, (int)$row['id']);
+    return $row;
+}

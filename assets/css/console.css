@@ -884,6 +884,65 @@
 }
 .console-scrim[hidden] { display: none; }
 
+/* ---------------- 设置 / 风控 ---------------- */
+.console-view > .console-card + .console-card { margin-top: 16px; }
+.console-settings-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.console-settings .console-table-wrap { border-top: 1px solid var(--border); }
+.console-chip-list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 28px; }
+.console-suffix-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 999px;
+  background: var(--icon-bg);
+  border: 1px solid var(--icon-border);
+  font-size: 0.8rem;
+  color: var(--text);
+}
+.console-suffix-chip button {
+  border: none;
+  background: transparent;
+  padding: 0 2px;
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.console-suffix-chip button:hover { color: var(--danger); }
+.console-inline-form { display: flex; gap: 8px; max-width: 460px; }
+.console-inline-form .field-input { flex: 1; min-width: 0; }
+.console-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.console-form-grid .field-label { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.console-form-grid input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.console-form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.console-inline-spacer { flex: 1; min-width: 12px; }
+.console-test-mail { max-width: 220px; }
+.console-risk-form {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr 0.7fr 1.4fr auto;
+  gap: 8px;
+  align-items: center;
+}
+.console-risk-table { min-width: 820px; }
+.console-risk-logs-table { min-width: 720px; }
+.console-log-event {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.console-log-detail {
+  max-width: 520px;
+  white-space: normal;
+  word-break: break-all;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.console-policy-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.console-policy-list li { font-size: 0.82rem; color: var(--text-muted); line-height: 1.6; }
+.console-policy-list strong { color: var(--text); font-weight: 600; }
+
 /* ---------------- 响应式 ---------------- */
 @media (max-width: 1080px) {
   .console-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -911,6 +970,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .console-risk-form { grid-template-columns: 1fr 1fr; }
+  .console-form-grid { grid-template-columns: 1fr; }
 }
 
 /* 低高度视口：压缩侧栏间距，保证底部退出登录可见 */

@@ -25,5 +25,5 @@ window.SITE_CONFIG = {
   scrollRevealThreshold: 40,
 
   // 版本号（三段式 MAJOR.MINOR.PATCH，需与根目录 VERSION 文件一致）
-  version: '0.1.0'
+  version: '0.2.0'
 };

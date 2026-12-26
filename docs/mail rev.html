@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <meta name="x-apple-disable-message-reformatting" content="true" />
+  <meta name="x-auto-expand" content="0" />
+  <title>雾港·纸月 — 邮箱验证码</title>
+
+  <!-- ===== 引用主站 CSS（按要求 URL 引用，仅奶油黄亮色主题） ===== -->
+  <link rel="stylesheet" href="https://www.galgame.city/assets/css/style.css" />
+  <link rel="stylesheet" href="https://www.galgame.city/assets/css/theme-light.css" />
+
+  <!--
+    邮件兼容说明：
+    部分邮件客户端（Gmail / Outlook / 邮箱 App）会拦截外链 <link> 与 CSS 变量，
+    因此下方 <style> 写入一份内联兜底配色（与主站奶油黄亮色主题一致），
+    外链 CSS 可用时沿用主站样式；被拦截时仍能保持完整观感。
+    占位变量：{{code}} 验证码、{{email}} 收件邮箱、{{minutes}} 有效时长（分钟）、
+    {{site_name}} 站点名、{{site_url}} 站点地址。
+  -->
+  <style>
+    /* ===== 邮件安全兜底：主站奶油黄亮色主题变量（外链被拦截时生效） ===== */
+    :root {
+      --bg: #f4ead3;
+      --text: #2a2436;
+      --text-muted: #6f6577;
+      --border: rgba(60, 50, 40, 0.10);
+      --accent: #6a5cf0;
+      --accent-2: #9a8cff;
+      --auth-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(244, 238, 226, 0.62));
+      --auth-border: rgba(255, 255, 255, 0.78);
+      --auth-shadow: 0 24px 60px rgba(70, 58, 120, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      --logo-color: #2a2436;
+      --logo-mark-color: var(--accent);
+      --logo-mark-bg: rgba(106, 92, 240, 0.10);
+      --logo-mark-border: rgba(106, 92, 240, 0.22);
+      --btn-primary-bg: linear-gradient(120deg, #6a5cf0, #9a8cff);
+      --btn-primary-color: #ffffff;
+      --btn-primary-shadow: 0 8px 22px rgba(106, 92, 240, 0.30);
+      --hero-title-grad: linear-gradient(120deg, #2a2436, #3a2f66 55%, #5747d8);
+      --hero-bg: #f4ead3;
+      --hero-image: none;
+      --hero-mask: none;
+    }
+
+    html, body { margin: 0; padding: 0; width: 100%; }
+
+    body {
+      background: var(--bg);
+      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC",
+        system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 邮件外层容器：居中、限宽、纵向铺满 */
+    .mail-wrapper {
+      width: 100%;
+      background: var(--bg);
+      background-image: var(--hero-image, none);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      padding: 40px 16px 56px;
+    }
+
+    .mail-card {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      border-radius: 22px;
+      background: var(--auth-bg);
+      border: 1px solid var(--auth-border);
+      box-shadow: var(--auth-shadow);
+      overflow: hidden;
+    }
+
+    /* 顶部品牌条 */
+    .mail-brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 22px 28px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .mail-brand .logo-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      color: var(--logo-mark-color);
+      background: var(--logo-mark-bg);
+      border: 1px solid var(--logo-mark-border);
+      flex: none;
+    }
+
+    .mail-brand .logo-text {
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.5px;
+      color: var(--logo-color);
+    }
+
+    .mail-body { padding: 36px 28px 28px; }
+
+    .mail-title {
+      margin: 0 0 10px;
+      font-size: 1.9rem;
+      letter-spacing: 1px;
+      text-align: center;
+      color: var(--text);
+    }
+
+    .mail-subtitle {
+      margin: 0 0 28px;
+      text-align: center;
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    .mail-subtitle .mail-to { color: var(--text); font-weight: 600; }
+
+    /* 验证码展示区 */
+    .code-panel {
+      margin: 0 0 24px;
+      padding: 26px 16px;
+      text-align: center;
+      border-radius: 16px;
+      border: 1px dashed rgba(106, 92, 240, 0.28);
+      background: rgba(255, 255, 255, 0.80);
+    }
+
+    .code-label {
+      display: block;
+      margin-bottom: 12px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      letter-spacing: 2px;
+    }
+
+    .code-value {
+      display: inline-block;
+      font-size: 2.4rem;
+      font-weight: 700;
+      letter-spacing: 10px;
+      line-height: 1;
+      padding: 0 6px;
+      /* 纯色兜底，确保邮件客户端无渐变裁剪时仍清晰可见 */
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 支持渐变文字的环境（浏览器打开外链 CSS 时）叠加主站标题渐变 */
+    @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+      .code-value {
+        background: var(--hero-title-grad);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        text-fill-color: transparent;
+      }
+    }
+
+    .code-tip {
+      margin: 18px 0 0;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    /* 主行动按钮（胶囊，沿用主站 .btn .btn-primary） */
+    .mail-actions {
+      display: flex;
+      justify-content: center;
+      margin: 28px 0 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 32px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.98rem;
+      text-decoration: none;
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-color);
+      box-shadow: var(--btn-primary-shadow);
+    }
+
+    .mail-note {
+      margin: 22px 0 0;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .mail-note a { color: var(--accent); font-weight: 600; text-decoration: none; }
+
+    /* 底部说明与安全提示 */
+    .mail-footer {
+      padding: 20px 28px 26px;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .mail-footer p { margin: 0 0 8px; }
+    .mail-footer p:last-child { margin-bottom: 0; }
+
+    .mail-footer .site-link { color: var(--text-muted); text-decoration: none; }
+
+    /* 窄屏适配 */
+    @media (max-width: 480px) {
+      .mail-body { padding: 28px 20px 22px; }
+      .mail-brand { padding: 18px 20px; }
+      .code-value { font-size: 2rem; letter-spacing: 8px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="mail-wrapper" role="article" aria-label="邮箱验证邮件">
+    <div class="mail-card">
+
+      <!-- 品牌条 -->
+      <div class="mail-brand">
+        <span class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 11.5 12 4l9 7.5" />
+            <path d="M5 10v9h14v-9" />
+          </svg>
+        </span>
+        <span class="logo-text">{{site_name}}</span>
+      </div>
+
+      <!-- 正文 -->
+      <div class="mail-body">
+        <h1 class="mail-title">邮箱验证码</h1>
+        <p class="mail-subtitle">
+          你正在为 <span class="mail-to">{{email}}</span> 完成{{type}}验证
+        </p>
+
+        <!-- 验证码 -->
+        <div class="code-panel">
+          <span class="code-label">本次验证码</span>
+          <span class="code-value">{{code}}</span>
+          <p class="code-tip">为保护账号安全，验证码在 {{minutes}} 分钟内有效</p>
+        </div>
+
+        <!-- 行动按钮 -->
+        <div class="mail-actions">
+          <a class="btn btn-primary" href="{{site_url}}" target="_blank" rel="noopener">前往验证</a>
+        </div>
+
+        <p class="mail-note">
+          若按钮无法点击，可复制验证码到验证页面输入；
+          若这不是你的操作，请忽略本邮件。
+        </p>
+      </div>
+
+      <!-- 底部 -->
+      <div class="mail-footer">
+        <p>本邮件由「{{site_name}}」系统自动发送，请勿回复。</p>
+        <p>如验证码非本人申请，账号可能存在风险，请及时修改密码。</p>
+        <p><a class="site-link" href="{{site_url}}" target="_blank" rel="noopener">{{site_url}}</a></p>
+      </div>
+
+    </div>
+  </div>
+</body>
+</html>

@@ -17,6 +17,13 @@ if (!defined('GC_API')) {
 
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/toml.php';
+require_once __DIR__ . '/settings.php';
+require_once __DIR__ . '/risk.php';
+require_once __DIR__ . '/device.php';
+require_once __DIR__ . '/totp.php';
+require_once __DIR__ . '/mailer.php';
+require_once __DIR__ . '/email_code.php';
 
 /**
  * 读取配置（单例）

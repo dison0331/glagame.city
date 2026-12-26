@@ -21,7 +21,8 @@ php -S 127.0.0.1:8000
 > 注意：`python demo/serve.py` 只能预览静态页面，**不会执行 PHP**，注册/登录会提示无法连接认证服务。
 > 需要同时保留热重载时，可在另一个端口运行 PHP：`php -S 127.0.0.1:8001 -t .`。
 
-首次访问会自动在 `api/storage/users.sqlite` 创建 `gc_users`、`gc_user_identities` 两张表。
+首次访问会自动在 `api/storage/users.sqlite` 创建 `gc_users`、`gc_user_identities`、`gc_email_codes`、`gc_login_devices`、`gc_user_sessions`、`gc_ip_blocks`、`gc_risk_logs` 等表（已存在的旧库会自动补齐新增字段）。
+管理员在后台保存的邮箱后缀白名单、SMTP、验证码频控、2FA 与风控策略会写入 `api/storage/settings.toml`（不在 Git 中，首次启动使用默认值）。
 
 ## 3. 数据库配置
 
@@ -70,11 +71,16 @@ return [
 | `password_hash` | `password_hash()`（PHP 7.4 默认 bcrypt，自带随机盐）；OIDC 专用账号可为空 |
 | `role` | `user`（默认）/ `super_admin`（可进入 `/console`） |
 | `status` | `active`（默认）/ `disabled`（禁用后无法登录） |
+| `two_factor_method` | `none`（默认）/ `totp` / `email` |
+| `totp_secret` | TOTP Base32 密钥（启用随机码 2FA 时生成，关闭时清空） |
 
 - 登录框 `account` 支持 **邮箱 / 用户名 / UUID**，后端统一按不区分大小写匹配。
 - 密码规则（与 `/uc` 修改密码提示一致）：5–257 位，仅允许字母、数字与 `!@#$%^&*.?`。
+- **邮箱后缀白名单**：普通注册仅允许管理后台配置的白名单后缀（默认 `gmail.com`、`qq.com`、`163.com`、`126.com`）；管理员在「用户管理 → 新增用户」创建账号时可使用任意合法邮箱，并跳过邮箱验证码。
+- **邮箱验证码**：配置 SMTP 且开启「注册需邮箱验证」后，注册必须提交邮箱验证码（`/api/auth/email_code.php` 获取、`register.php` 的 `code` 字段校验）。
 - 注册成功后自动登录并返回用户信息；前端跳转 `/uc/`。
 - 普通用户访问 `/console` 会被重定向回 `/uc/`。
+- 启用 2FA 后，新设备登录会返回 `requires2fa=true`，通过 `/api/auth/two_factor_login.php` 校验；通过后的设备记为受信任设备，下次登录免 2FA（在 `/uc` 登录设备中移除后重新验证）。
 
 ### 设置管理员
 
@@ -93,15 +99,24 @@ php api/tools/set_role.php <邮箱|用户名|UUID> super_admin
 
 | 接口 | 方法 | 说明 |
 |------|------|------|
-| `/api/auth/register.php` | POST | 注册 `{ username, email, password, password2?, nickname? }`，成功后自动登录 |
-| `/api/auth/login.php` | POST | 登录 `{ account, password }`，`account` 可为邮箱/用户名/UUID |
-| `/api/auth/logout.php` | POST | 退出登录（销毁会话） |
+| `/api/auth/register.php` | POST | 注册 `{ username, email, password, password2?, nickname?, code? }`，成功后自动登录；受后缀白名单、邮箱验证码与 IP 风控限制 |
+| `/api/auth/login.php` | POST | 登录 `{ account, password }`，`account` 可为邮箱/用户名/UUID；开启 2FA 且设备不受信任时返回 `{ requires2fa: true, method, email?, message }` |
+| `/api/auth/two_factor_login.php` | POST | 完成登录二次验证 `{ action: 'verify' \| 'send_email', code? }`；通过后信任当前设备并建立会话 |
+| `/api/auth/two_factor.php` | GET / POST | 登录用户读取 / 修改自己的 2FA：`setup_totp`、`confirm_totp`、`enable_email`、`disable` |
+| `/api/auth/devices.php` | GET / POST | 登录用户查看登录设备 / 历史设备（`{ devices, currentDeviceId }`）；`action: 'remove', id` 移除并撤销该设备会话 |
+| `/api/auth/email_code.php` | POST | 发送注册邮箱验证码 `{ email, purpose: 'register' }`；受 IP 频控，超限自动临时封禁并记录风控日志 |
+| `/api/auth/public-config.php` | GET | 公开配置：注册允许的邮箱后缀、是否需要邮箱验证、SMTP 是否已配置、2FA 可用方式 |
+| `/api/auth/logout.php` | POST | 退出登录（撤销当前会话记录并销毁会话；保留设备记录用于历史与信任） |
 | `/api/auth/me.php` | GET | 当前登录用户；未登录返回 401（`?optional=1` 返回 200 + `user: null`） |
 | `/api/auth/profile.php` | POST | 修改资料 `{ displayName, description }`（需登录） |
 | `/api/auth/password.php` | POST | 修改密码 `{ oldPassword, newPassword, newPassword2 }`（需登录） |
 | `/api/auth/providers.php` | GET | 探测第三方登录方式（是否启用 Halo OIDC） |
 | `/api/admin/users.php` | GET | 管理员：用户列表，支持 `q`（用户名/昵称/邮箱/UUID）、`role`（`admin`/`user`）、`status`（`active`/`disabled`）、`page`、`pageSize`（≤50） |
 | `/api/admin/user.php` | POST | 管理员：修改用户 `{ id, role?, status? }`；`role` 可为 `user`/`super_admin`，`status` 可为 `active`/`disabled` |
+| `/api/admin/user_create.php` | POST | 管理员：创建用户 `{ username, email, password, nickname?, role? }`；绕过邮箱后缀白名单与邮箱验证码 |
+| `/api/admin/settings.php` | GET / POST | 管理员：读取 / 更新运行期配置（邮箱后缀白名单、SMTP、验证码频控、2FA 开关、风控开关），写入 `settings.toml` |
+| `/api/admin/risk.php` | GET / POST | 管理员：风控面板（IP 封禁列表、风控日志、当前策略）；`add_blacklist` / `add_temp`（含 `minutes`）/ `remove` |
+| `/api/admin/smtp_test.php` | POST | 管理员：发送测试邮件 `{ to }` 验证 SMTP 配置 |
 | `/api/admin/stats.php` | GET | 管理员：总览统计 `{ stats: { games, hot, users, pendingComments, commentsReady } }`（评论未接入时 `commentsReady=false`） |
 
 管理员接口说明：
@@ -109,12 +124,14 @@ php api/tools/set_role.php <邮箱|用户名|UUID> super_admin
 - 需登录且 `role` 为 `super_admin`（兼容 `admin`），否则 `403 forbidden`；未登录 `401`。
 - 保护规则：不能修改当前登录账号的管理员角色 / 禁用自己；系统至少保留一个可用的管理员账号。
 - 禁用用户后，其已有会话会在下一次请求校验时失效（`gc_current_user()` 每次都会检查 `status`）。
-- 前端 `/console` 的用户管理页与总览「注册用户」统计即调用上述接口。
+- 前端 `/console` 的用户管理页、总览统计、站点设置与风控页调用上述接口。
+- IP 封禁默认拦截普通账号的注册 / 邮箱验证码申请 / 登录 / 二次验证；管理员账号允许在封禁 IP 下登录后台处理风控与解封。
 
 会话说明：
 
-- Cookie 名 `gc_session`，`HttpOnly`、`SameSite=Lax`、HTTPS 下自动 `Secure`，默认有效期 7 天。
-- 登录成功后 `session_regenerate_id(true)` 防会话固定；退出销毁会话并清除 Cookie。
+- 登录会话 Cookie 名 `gc_session`，`HttpOnly`、`SameSite=Lax`、HTTPS 下自动 `Secure`，默认有效期 7 天；服务端在 `gc_user_sessions` 保存会话记录并校验撤销 / 过期。
+- 设备 Cookie 名 `gc_device`（随机 64 位十六进制 token，数据库只存 sha256），`HttpOnly`、`SameSite=Lax`、1 年；用于登录设备列表与受信任设备免 2FA。
+- 登录成功后 `session_regenerate_id(true)` 防会话固定；退出或移除设备会撤销对应会话并清除 Cookie。
 - 写操作要求同源（校验 `Origin` / `Sec-Fetch-Site`），并配合 SameSite Cookie 防 CSRF。
 - 前端 `assets/js/auth.js` 的 `localStorage['site-auth']` 仅作为首屏渲染缓存，**不作为鉴权依据**。
 
@@ -171,3 +188,34 @@ return [
 - 回调提示 `state 校验失败` / `登录请求已过期`：会话过期或回调 URI 与配置不一致，重新发起登录。
 - 提示 `ID Token 签名校验失败`：检查 JWKS 是否可访问、Halo 时间是否准确；删除 `api/storage/oidc-jwks-*.json` 后重试。
 - 提示 `redirect_uri` 不一致：Halo 中登记的回调地址必须与 `redirect_uri`（或自动推导值）逐字一致（协议/主机/端口/路径）。
+
+## 7. 安全配置、2FA 与风控（settings.toml）
+
+> 运行期配置保存在 `api/storage/settings.toml`（已 gitignore，权限 0600；由 `api/lib/toml.php` 读写，PHP 7.4 无需额外扩展）；首次启动自动使用默认值。
+
+### 7.1 默认配置
+
+- **注册**：允许邮箱后缀 `gmail.com`、`qq.com`、`163.com`、`126.com`；`require_email_verification = true`（仅在 SMTP 已配置时实际要求验证码）。
+- **SMTP**：`host` / `port`（默认 465）/ `secure`（`ssl` / `tls` / `none`）/ `username` / `password` / `from_email` / `from_name` / `timeout`。
+- **邮箱验证码频控**：10 分钟内最多申请 10 次；超限临时封禁该 IP 30 分钟并写入风控日志；验证码 10 分钟有效、最多尝试 5 次。
+- **2FA**：允许 TOTP 与邮箱验证码；验证码 10 分钟有效；`totp_issuer = 雾港·纸月`。
+- **风控**：`enabled = true`；`trust_proxy = false`（默认仅信任 `REMOTE_ADDR`，开启后才读取 `X-Forwarded-For`）。
+
+### 7.2 后台可管理内容
+
+- **站点设置**（`GET/POST /api/admin/settings.php`）：邮箱后缀白名单增删；SMTP 配置与测试发信；验证码频控、2FA 开关、风控开关、信任反代开关。SMTP 密码不会回显，留空表示保持不变，传 `smtp.clear_password=true` 可清空。
+- **风控**（`GET/POST /api/admin/risk.php`）：IP 永久黑名单 / 临时黑名单（1–10080 分钟）的添加与移除；查看最近风控事件日志（注册验证码申请与超限、封禁拦截、登录失败、2FA 失败、设备移除等）。
+- **用户管理**：支持管理员创建用户（绕过邮箱后缀白名单与邮箱验证码）。
+
+### 7.3 2FA 与登录设备
+
+- 用户可在 `/uc` →「身份认证」启用 TOTP 随机码（返回密钥与 `otpauth://` 链接，确认后生效）或邮箱验证码；关闭后清空 TOTP 密钥并重置所有设备信任。
+- 登录时若账号已启用 2FA 且当前设备未被信任：登录接口返回 `requires2fa`，前端展示二次验证表单；TOTP / 邮箱验证通过后设备标记 `two_factor_verified=1` 并建立会话。
+- 受信任设备下次登录免 2FA；在 `/uc` →「登录设备」中移除设备会撤销该设备所有会话、删除设备记录并清除当前设备 Cookie（若移除的是当前设备），该设备下次登录需重新进行 2FA。
+- 设备记录保存设备名（按 UA 解析）、IP、最近活动与首次登录时间；历史设备在退出登录后仍保留展示，可随时移除。
+
+### 7.4 邮件发送
+
+- `api/lib/mailer.php` 使用 PHP 原生 Socket 实现 SMTP，支持 `ssl` / `tls` / 明文（`none`，仅建议本地测试）与 `AUTH LOGIN` / `AUTH PLAIN`；中文主题与正文使用 MIME 编码，正文 Base64 传输。
+- 未配置 SMTP 时：注册不强制邮箱验证码、`/uc` 邮箱 2FA 不可启用；后台 SMTP 测试接口会明确返回错误信息。
+- `api/lib/email_code.php` 以 bcrypt 哈希保存验证码，新申请会作废旧验证码，校验成功后立即失效。
