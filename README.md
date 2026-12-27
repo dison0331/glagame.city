@@ -9,9 +9,10 @@
 ```
 /
 ├── index.html              # 主页面（结构语义化，无内联样式）
+├── 404.html                # 自定义 404 页面（配合 Nginx error_page 404 /404.html）
 ├── about/index.html        # 关于页（/about）
 ├── bbc/index.html          # 论坛页（/bbc）
-├── hot/index.html          # 热门游戏页（/hot）
+├── hot/index.html          # 热门游戏 / 全部游戏列表页（/hot，读取 data/all.json，支持 ?q= 搜索）
 ├── login/index.html        # 登录页（/login）
 ├── register/index.html     # 注册页（/register）
 ├── uc/index.html           # 用户后台（/uc）
@@ -44,6 +45,7 @@
 │   │   ├── config.js       # 站点配置（标题/副标题/背景/数据地址）
 │   │   ├── menu.js         # 自适应菜单 + 滚动收起/滑出
 │   │   ├── hotgames.js     # 热门游戏渲染 + 卡片放大
+│   │   ├── game-list.js    # 全部游戏列表（/hot）：读 all.json、搜索 ?q=、卡片弹窗
 │   │   ├── auth.js         # 登录态（服务端会话 + 缓存）与页面守卫（Auth.requireLogin / login / register / logout）
 │   │   ├── theme.js        # 主题切换（亮/暗/系统）
 │   │   ├── main.js         # 入口：注入站点信息、背景轮换、初始化模块

@@ -237,3 +237,16 @@
 
 - 更新 `.workbuddy/issue-template-commit.md` 为第二批（Bug 报告改 YAML 表单）提交流程与提交说明；`README.md` 目录树补充 `.github/ISSUE_TEMPLATE/`；`CHANGELOG.md` 已由同批修改更新为 6 个 YAML 表单 + 移除旧 Markdown 模板。
 - 复查：7 个 `.yml` 经 PyYAML 解析通过（bug_report.yml `name: Bug 报告`、label `bug`）；模板内无 `.gitignore` 忽略文件引用；当前工作区待提交项为删除旧 `.md`、新增 `bug_report.yml`、修改 `CHANGELOG.md` / `README.md` / `agent/log.md`。
+
+## [2026-12-27 23:55] [WorkBuddy] 前端未完成项全量盘点并重写 agent/plan.md
+
+- 以 `main` `0671911` 磁盘代码为准逐页核对：未完成项分为纯前端 7 项（`/hot` 全部游戏页、`/about`、6 页导航搜索、主题三处实现收敛、无障碍、DB-09 剩余 2FA 前端细节、404 页面）与缺后端/持久化 11 项 + 1 规划（改绑邮箱、消息中心、通知配置、OIDC 身份绑定、头像/背景、文章/收藏点赞、`/console` 游戏热门持久化、评论审核与待审统计、用户管理可选增强、站点静态设置、`/bbc` 论坛、详情/用户/评论页）。
+- `agent/plan.md` 重写为当前盘点与分批实施计划（批次 A 纯前端 F1-F3、批次 B 技术债 F4/F6、批次 C F5/F7；附文件清单、验收要点与待确认问题）；旧 M1 已完成、0.2.0 后端接入与安全修复状态作为对照保留。
+- 未改动业务代码；仅更新 `agent/plan.md` 与追加本日志。
+
+## [2026-12-28 00:05] [WorkBuddy] 完成 404 页面与 /hot 全部游戏列表页
+
+- 新增 `404.html`（主站导航/主题、返回首页与浏览全部游戏、noindex）；重写 `hot/index.html`（替换建设中占位，读取 `data/all.json`）；新增 `assets/js/game-list.js`；`assets/css/style.css` 增加 `.allgames*`、`.btn-ghost`（仅用主题变量）。
+- 修复：`/hot/` 下 config 相对路径 `data/all.json` 需 `rootUrl()` 转根路径（实测避免了 `/hot/data/all.json` 404）。
+- 实测：`php -S 127.0.0.1:8152` + 浏览器验证渲染 10 卡、搜索 `?q=` 同步、弹窗/ESC、空态、亮/暗主题、404 页面；服务已停止。
+- 文档：`README.md`、`CHANGELOG.md`（Unreleased 前端）、`ooi.md`、`jjwd/rh.md`、`jjwd/jq.md`（JSON 校验通过）、`agent/plan.md`（F1/F7 完成，F3 仅 /hot 与 404 已接）；未改动其余 6 页导航搜索。

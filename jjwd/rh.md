@@ -46,9 +46,10 @@ python -m http.server 8000  # 无热重载
 
 ```
 index.html                    页面结构（骨架，样式全靠外部 CSS）
+404.html                      自定义 404 页面（配合 Nginx error_page 404 /404.html）
 about/index.html              关于页（/about）
 bbc/index.html                论坛页（/bbc）
-hot/index.html                热门游戏页（/hot）
+hot/index.html                全部游戏列表页（/hot，读取 data/all.json，支持 ?q= 搜索与弹窗）
 login/index.html              登录页（/login）
 register/index.html           注册页（/register）
 uc/index.html                 用户后台（/uc，Halo 风格个人中心）
@@ -75,6 +76,7 @@ assets/
   js/config.js                站点配置（改标题/背景/数据地址都在这里）
   js/menu.js                  顶部菜单：自适应折叠 + 滚动收起/滑出
   js/hotgames.js              热门游戏：读 JSON、渲染卡片、点击放大
+  js/game-list.js             全部游戏列表（/hot）：读 all.json、搜索 ?q=、卡片弹窗
   js/auth.js                  登录态与页面守卫（PHP 服务端会话 + 首屏缓存；Auth.login / logout / ready / updateProfile / changePassword / homeFor / redirectTarget / handleUnauthorized / requireLogin / requireAdmin / safeRedirect）
   js/theme.js                 主题切换（亮 / 暗 / 系统）
   js/main.js                  入口：设置标题、背景轮换、启动上面两个模块
@@ -149,7 +151,7 @@ jjwd/                         交接文档（就是本目录）
 > 2026-12-27 以代码为准复核：旧版「登录态写死、个人中心未做」等条目已完成（`auth.js` 自动渲染 `#account`；`/uc`、`/console` 已与认证后端接轨）。
 
 - **无后端接口的能力**（详见根目录 `ooi.md`）：改绑电子邮箱、消息中心数据、通知配置、OIDC 身份绑定、头像 / 个人中心背景、待审评论统计与评论审核、游戏与热门持久化、论坛 `/bbc`、文章 / 收藏和点赞。
-- **纯前端待办**（`agent/plan.md` M2 / M3）：`/hot` 全部游戏列表页、`/about` 关于页仍为「建设中」；全站导航搜索框（`.nav-search`）仍是 `onsubmit="return false;"` 空壳；主题逻辑在 `theme.js`、`uc.js`、`console.js` 三处重复；`/uc` 无障碍优化。
+- **纯前端待办**（`agent/plan.md`）：`/about` 关于页仍为「建设中」（`/hot` 全部游戏列表页与 `404.html` 已完成 2026-12-28）；全站导航搜索框仅 `/hot`、`404.html` 已接 `/hot/?q=`，其余 6 页仍是 `onsubmit="return false;"` 空壳；主题逻辑在 `theme.js`、`uc.js`、`console.js` 三处重复；`/uc` 无障碍优化；DB-09 剩余两点前端细节。
 - **真实封面**：把 `placeholder.svg` 换成真图，或把 JSON 里的 `img` 指向真实图片。
 - **部署站**：`p.galgame.city`（PHP 7.4 部署站）是独立项目，见 `docs/developpage.md`，单独搭。
 - **评论选型**：评论功能用自建 PHP 实现（不采用 Giscus）。

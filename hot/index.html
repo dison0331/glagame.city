@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="热门游戏 — 雾港·纸月" />
-  <title>热门游戏 — 雾港·纸月</title>
+  <meta name="description" content="全部游戏 — 雾港·纸月" />
+  <title>全部游戏 — 雾港·纸月</title>
   <link rel="stylesheet" href="/assets/css/style.css" />
   <link rel="stylesheet" href="/assets/css/theme-dark.css" />
   <link rel="stylesheet" href="/assets/css/theme-light.css" />
@@ -28,9 +28,9 @@
       </nav>
 
       <div class="nav-tools">
-        <form class="nav-search" role="search" onsubmit="return false;">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="search" placeholder="搜索…" aria-label="搜索" />
+        <form class="nav-search" role="search" action="/hot/" method="get">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" name="q" placeholder="搜索…" aria-label="搜索游戏" />
         </form>
         <div class="theme-switch" id="themeSwitch">
           <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换主题" aria-haspopup="menu" aria-expanded="false">
@@ -62,22 +62,47 @@
   </header>
 
   <main>
-    <section class="hero" id="hero">
-      <div class="hero-mask" aria-hidden="true"></div>
-      <div class="hero-content">
-        <h1 class="hero-title">热门游戏</h1>
-        <p class="hero-subtitle">该页面正在建设中，敬请期待。</p>
-        <div class="hero-actions"><a class="btn btn-primary" href="/">返回首页</a></div>
+    <section class="allgames" aria-labelledby="allgamesTitle">
+      <div class="allgames-head">
+        <h1 class="allgames-title" id="allgamesTitle">全部游戏</h1>
+        <p class="allgames-subtitle">雾港·纸月收录的全部 Galgame，支持按名称、作者或简介搜索。</p>
       </div>
+
+      <div class="allgames-toolbar">
+        <div class="allgames-search">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="allGamesSearch" type="search" placeholder="搜索名称、作者或简介…" aria-label="搜索游戏" autocomplete="off" />
+        </div>
+        <p class="allgames-count" id="allGamesCount" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="card-grid" id="allGamesGrid" aria-live="polite"></div>
     </section>
   </main>
+
+  <!-- ===== 卡片放大模态框 ===== -->
+  <div class="modal" id="gameModal" hidden aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" type="button" data-close aria-label="关闭">×</button>
+      <img class="modal-img" id="modalImg" src="" alt="" />
+      <div class="modal-body">
+        <h3 class="modal-title" id="modalTitle"></h3>
+        <p class="modal-author" id="modalAuthor"></p>
+        <p class="modal-desc" id="modalDesc"></p>
+        <a class="btn btn-primary modal-link" id="modalLink" href="#" target="_blank" rel="noopener">前往查看</a>
+      </div>
+    </div>
+  </div>
 
   <script src="/assets/js/config.js" defer></script>
   <script src="/assets/js/auth.js" defer></script>
   <script src="/assets/js/menu.js" defer></script>
+  <script src="/assets/js/game-list.js" defer></script>
   <script>
     window.addEventListener('DOMContentLoaded', function () {
       if (window.NavMenu) window.NavMenu.init();
+      if (window.GameList) window.GameList.init();
     });
   </script>
 </body>

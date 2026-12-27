@@ -697,6 +697,94 @@ html.auth-pending body { visibility: hidden; }
 
 .modal-desc { margin: 0 0 24px; color: var(--modal-desc-color); }
 
+/* 次要按钮（404 等页面使用） */
+.btn-ghost {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text);
+}
+.btn-ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ============================== 全部游戏列表页（/hot） ============================== */
+.allgames {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 56px 20px 100px;
+}
+
+.allgames-head {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.allgames-title {
+  margin: 0 0 12px;
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  line-height: 1.2;
+  letter-spacing: 2px;
+  color: var(--text);
+}
+
+.allgames-subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: clamp(0.95rem, 2vw, 1.1rem);
+}
+
+.allgames-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 560px;
+  margin: 0 auto 36px;
+}
+
+.allgames-search {
+  position: relative;
+  width: 100%;
+}
+
+.allgames-search svg {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.allgames-search input {
+  width: 100%;
+  padding: 14px 44px 14px 44px;
+  border-radius: 999px;
+  border: 1px solid var(--field-border);
+  background: var(--field-bg);
+  color: var(--field-color);
+  font-family: inherit;
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.allgames-search input::placeholder { color: var(--field-placeholder); }
+
+.allgames-search input:focus {
+  border-color: var(--field-focus-border);
+  background: var(--field-focus-bg);
+  box-shadow: 0 0 0 3px var(--field-focus-ring);
+}
+
+.allgames-count {
+  margin: 0;
+  min-height: 1.2em;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
 /* ============================== 响应式：中屏隐藏搜索框 ============================== */
 @media (max-width: 1024px) {
   .nav-search { display: none; }
@@ -746,6 +834,11 @@ html.auth-pending body { visibility: hidden; }
   .hero { min-height: calc(100vh - var(--nav-h)); }
 
   .hotgames { padding: 56px 16px 72px; }
+
+  .allgames { padding: 36px 16px 72px; }
+  .allgames-head { margin-bottom: 24px; }
+  .allgames-toolbar { margin: 0 auto 28px; }
+  .hero-actions { flex-wrap: wrap; }
 
   .card-grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

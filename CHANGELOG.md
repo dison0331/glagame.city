@@ -18,6 +18,11 @@
 - **DB-09**：暂存——第 3 点已随 DB-02 修复（取消 TOTP 调用后端清理）；剩余两点（`setUser` 未缓存 2FA 字段、登录页 2FA 过期/超限未切回登录步骤）暂不改动，留待后续迭代。
 - **DB-10**：不预置修复（Nginx 配置项）——需在站点 Nginx 配置中拒绝 `/api/storage/` 等敏感路径，仓库侧保留 `.htaccess` 与 0600 权限。
 
+### 前端
+
+- **`/hot` 全部游戏列表页**：替换原「建设中」占位；读取 `data/all.json` 渲染卡片网格，支持按名称 / 作者 / 简介搜索并同步 `?q=`、结果计数、空态与加载失败提示；卡片点击 / Enter / Space 打开弹窗（ESC / 遮罩 / × 关闭，关闭后焦点回卡片）；新增 `assets/js/game-list.js`，在 `assets/css/style.css` 补充 `.allgames*` 与 `.btn-ghost` 样式（全部使用已有主题变量）；`/hot` 导航搜索框已接入 `/hot/?q=`。
+- **404 页面**：新增根目录 `404.html`（沿用主站导航 / 主题变量，提供返回首页与浏览全部游戏入口，`noindex`）；配合线上 Nginx 的 `error_page 404 /404.html` 生效；导航搜索框已接入 `/hot/?q=`。
+
 ### 仓库与协作
 
 - 新增 GitHub Issue 表单模板（`.github/ISSUE_TEMPLATE/`）：Bug 报告（`bug_report.yml`，自动标签 `bug`）、功能建议（`feature_request.yml`）、游戏数据纠错 / 补充收录（`game_data.yml`）、安全漏洞报告（`security_report.yml`）、文档问题（`documentation.yml`）、使用 / 部署咨询（`question.yml`），以及模板选择配置 `config.yml`（关闭空白 Issue，附文档与已知漏洞清单入口）；原 Markdown 模板 `bug-report---漏洞报告.md` 已移除，全部模板统一为 YAML 表单。

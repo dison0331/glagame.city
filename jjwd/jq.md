@@ -56,9 +56,10 @@
 
   "directory_tree": {
     "index.html": "主页面结构",
+    "404.html": "自定义 404 页面（配合 Nginx error_page 404 /404.html；返回首页 / 浏览全部游戏；noindex）",
     "about/index.html": "关于页（/about）",
     "bbc/index.html": "论坛页（/bbc）",
-    "hot/index.html": "热门游戏页（/hot）",
+    "hot/index.html": "全部游戏列表页（/hot，读取 data/all.json，支持 ?q= 搜索与卡片弹窗）",
     "login/index.html": "登录页（/login）",
     "register/index.html": "注册页（/register）",
     "uc/index.html": "用户后台（/uc，Halo 风格个人中心）",
@@ -87,6 +88,7 @@
     "assets/js/config.js": "站点配置（唯一配置入口）",
     "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
     "assets/js/hotgames.js": "热门游戏模块 window.HotGames",
+    "assets/js/game-list.js": "全部游戏列表页模块 window.GameList（读 all.json、搜索 ?q=、卡片弹窗）",
     "assets/js/theme.js": "主题切换模块（light/dark/system，写 html[data-theme]）",
     "assets/js/main.js": "入口编排（IIFE，DOMContentLoaded 启动）",
     "assets/js/uc.js": "用户后台 /uc 交互（标签页/抽屉/主题/编辑弹窗/表单校验/2FA 设置/登录设备/轻提示）",
@@ -116,8 +118,8 @@
     {
       "path": "assets/css/style.css",
       "role": "结构样式（只放布局/尺寸/动效/排版，颜色一律用 var(--xxx)）",
-      "sections": ["navbar", "hero", "btn", "auth 登录/注册表单", "hotgames/card-grid", "modal", "@media max-width:767px", "@media prefers-reduced-motion"],
-      "key_classes": [".navbar", ".navbar.is-hidden", ".nav-toggle", ".nav-menu", ".nav-menu.is-open", ".hero", ".hero-mask", ".btn-primary", ".auth", ".auth-card", ".auth-form", ".field", ".field-input", ".card-grid", ".game-card", ".game-card-media", ".game-card-fallback", ".modal", ".modal-dialog"],
+      "sections": ["navbar", "hero", "btn", "auth 登录/注册表单", "hotgames/card-grid", "allgames（/hot 列表页）", "modal", "@media max-width:767px", "@media prefers-reduced-motion"],
+      "key_classes": [".navbar", ".navbar.is-hidden", ".nav-toggle", ".nav-menu", ".nav-menu.is-open", ".hero", ".hero-mask", ".btn-primary", ".btn-ghost", ".auth", ".auth-card", ".auth-form", ".field", ".field-input", ".card-grid", ".game-card", ".game-card-media", ".game-card-fallback", ".allgames", ".allgames-title", ".allgames-search", ".allgames-count", ".modal", ".modal-dialog"],
       "theme_files": ["assets/css/theme-dark.css（暗色变量，兼 :root 兜底）", "assets/css/theme-light.css（亮色变量）"],
       "theme_switch": "assets/js/theme.js 给 <html> 写 data-theme=light|dark，主题文件用 html[data-theme=...] 生效；<head> 依次引入 style → theme-dark → theme-light",
       "breakpoint": "767px（与 JS 的 <768 语义一致）"
@@ -161,6 +163,20 @@
         "open": "点击/Enter/Space 打开 #gameModal，填充 img/title/author/desc/link",
         "close": "点击 [data-close] 背景/按钮 或 ESC 关闭；打开时 body 加 .modal-open",
         "fallback": "img 加载失败加 .is-broken 并由 CSS 显示首字占位；fetch 失败显示错误提示"
+      }
+    },
+    {
+      "path": "assets/js/game-list.js",
+      "role": "全部游戏列表页（/hot）渲染、搜索与弹窗",
+      "global": "window.GameList",
+      "api": {"init": "function(): void  fetch + 渲染 + 绑定搜索/弹窗事件"},
+      "behavior": {
+        "fetch": "GET rootUrl(config.allDataUrl)（默认 data/all.json），兼容顶层数组或 {games:[...]}",
+        "render": "为每条生成 .game-card（.game-card-media > img + .game-card-fallback 首字；.game-card-body > 名称 + 作者）；空结果/加载失败显示 .game-empty",
+        "search": "按 name/author/desc 忽略大小写过滤；?q= 回填搜索框与顶部 .nav-search input，输入时 history.replaceState 同步 URL；显示 #allGamesCount 计数",
+        "open": "点击/Enter/Space 打开 #gameModal，填充 img/title/author/desc/link（链接仅允许 http(s):// 或站内 / 路径）",
+        "close": "点击 [data-close] 背景/按钮 或 ESC 关闭；打开时 body 加 .modal-open；关闭后焦点回触发卡片",
+        "fallback": "img 加载失败加 .is-broken；fetch 失败提示通过 HTTP 访问"
       }
     },
     {
