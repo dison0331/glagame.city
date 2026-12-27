@@ -255,7 +255,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 - `api/storage/` 禁止公网访问（Apache 用 `.htaccess`，Nginx 加 `location ^~ /api/storage/ { deny all; }`；`php -S` 不读取 `.htaccess`，仅限本机使用）；`settings.toml` 含明文 SMTP 密码，`users.sqlite` 含 TOTP 密钥，均不可提交 Git；`api/tools/set_role.php` 生产环境禁止 Web 访问（仅 CLI 执行）。
 - 写操作有同源校验（Origin / Sec-Fetch-Site）；密码永不明文存储（`password_hash`；注意 bcrypt 仅取前 72 字节，密码上限 257 为字符长度限制）。
 - 建议在 `api/config.local.php` 配置 `site.base_url`：邮件模板外链已改用 `{{site_url}}` 占位（不写死域名），实际域名由 `site.base_url` 决定；该值为空时仍会退化为按请求 `Host` 头推导，可能受 Host 注入影响。
-- **0.2.0 审视发现的待加固项**（详见 `danger_bug.md`）：DB-01 / DB-02 / DB-04 / DB-05 / DB-06 / DB-07 / DB-08 已在 `fix/security-bugs` 修复；DB-03（OIDC 回调未过 2FA）暂不处理 / 延期；DB-09 前端 2FA 状态细节仅部分修复；DB-10 属运维加固（Nginx 对 `/api/storage/` 等敏感路径拒绝访问）。
+- **0.2.0 审视发现的待加固项**（详见 `danger_bug.md`）：DB-01 / DB-02 / DB-04 / DB-05 / DB-06 / DB-07 / DB-08 已在 `fix/security-bugs` 修复；DB-03（OIDC 回调未过 2FA）暂不处理 / 延期；DB-09 剩余两点（`setUser` 未缓存 2FA 字段、登录页 2FA 过期/超限未切回登录步骤）暂存，留待后续迭代；DB-10 不预置修复，属 Nginx 配置项（需在站点 Nginx 配置中拒绝 `/api/storage/` 等敏感路径）。
 
 ---
 

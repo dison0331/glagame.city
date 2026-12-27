@@ -4,7 +4,7 @@
 > 生成时间：2026-12-27
 > 基线：`main` 分支，`VERSION` = `0.2.0`
 > 检查方式：**静态代码审计**（未做端到端实测；本机为 PHP 8.4，目标运行时 PHP 7.4）。逐条均已在当前磁盘代码中定位确认。
-> 状态说明：部分条目已在 `fix/security-bugs` 分支修复（见表格状态与文末「四、修复记录」）；其余条目仍为未修复，仅登记。
+> 状态说明：DB-01 / DB-02 / DB-04 / DB-05 / DB-06 / DB-07 / DB-08 已在 `fix/security-bugs` 分支修复（见表格状态与文末「四、修复记录」）；DB-03 暂不处理（延期）；DB-09 剩余两点暂存；DB-10 为 Nginx 配置项、暂不预置修复。
 
 ---
 
@@ -20,8 +20,8 @@
 | DB-06 | 全站单一设备 Cookie 导致多账号信任串扰 | 低 | `api/lib/device.php` | 已修复（fix/security-bugs，2026-12-27） |
 | DB-07 | 邮箱后缀白名单清空即放开全部后缀 | 低 | `api/lib/settings.php`、`api/lib/admin.php`、`assets/js/console.js` | 已修复（fix/security-bugs，2026-12-27；空列表拒绝，`*` 表示全开放） |
 | DB-08 | 管理员角色/状态变更无审计、最后管理员检查非事务 | 低 | `api/lib/admin.php` | 已修复（fix/security-bugs，2026-12-27） |
-| DB-09 | 前端 2FA 状态处理细节缺陷 | 低 | `assets/js/auth.js`、`assets/js/uc.js` | 部分修复（仅第 3 点随 DB-02 修复：取消 TOTP 通知后端清理；登录页过期/超限提示与 setUser 字段未改） |
-| DB-10 | `api/storage` 敏感文件在 `php -S`/Nginx 下的暴露风险 | 低 | `api/storage/` | 未修复（运维加固） |
+| DB-09 | 前端 2FA 状态处理细节缺陷 | 低 | `assets/js/auth.js`、`assets/js/uc.js` | 暂存（2026-12-27：第 3 点已随 DB-02 修复；剩余 2 点暂不改动：`setUser` 未缓存 2FA 字段、登录页 2FA 过期/超限未切回登录步骤） |
+| DB-10 | `api/storage` 敏感文件在 `php -S`/Nginx 下的暴露风险 | 低 | `api/storage/` | 不预置修复（2026-12-27：需在 Nginx 配置 `deny /api/storage/` 等规则，属部署运维项） |
 
 ---
 
@@ -95,6 +95,7 @@
   3. 取消 TOTP 设置不通知后端清理临时密钥（与 DB-02 关联）。
 - **影响**：用户状态展示/流程与后端不一致，体验与安全提示不完整。
 - **修复建议**：`setUser` 缓存完整 2FA 字段；2FA 过期/超限时切回登录步骤；取消时调用后端清理接口。
+- **处理决定（2026-12-27，fix/security-bugs）**：**暂存**。第 3 点已随 DB-02 修复（`uc.js` 取消 TOTP 时调用 `cancelTotpSetup()`）；第 1、2 点暂不改动，留待后续迭代（当前无消费 `setUser` 2FA 字段的代码，登录页 2FA 过期/超限仍停留在验证码界面并展示后端错误文案）。
 
 ### DB-10 `api/storage` 敏感文件在 `php -S`/Nginx 下的暴露风险（低，运维加固）
 
@@ -102,6 +103,7 @@
 - **风险**：`api/storage/.htaccess`（`Require all denied`）仅在 Apache 生效；`php -S` 不读 `.htaccess`，Nginx 默认也不读取，可能导致敏感文件被直接下载。`settings.toml` 写盘为 0600，但 Windows 下 chmod 语义有限。
 - **影响**：敏感凭据/数据泄露。
 - **修复建议**：生产 Nginx 显式加 `location ^~ /api/storage/ { deny all; }`；`php -S` 仅限本机；确保存储目录在 Web 根下不可直接访问。
+- **处理决定（2026-12-27，fix/security-bugs）**：**不预置修复（Nginx 配置项）**。该项依赖部署环境，需在站点 Nginx 配置中拒绝 `/api/storage/` 等敏感路径（参考 `agent/out.md` 2026-12-27 20:52 的补丁建议：`/api/storage/`、`/agent/`、`/demo/`、`/docs/`、`/ooi.md`、`/run.py` 及 `.sqlite` / `.toml` / `.md` 等）；仓库侧保留 `api/storage/.htaccess` 与 0600 写盘权限，不新增代码修复。
 
 ---
 

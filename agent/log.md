@@ -211,3 +211,8 @@
 - DB-08：`admin.php` 管理员变更改为 SQLite BEGIN IMMEDIATE / MySQL FOR UPDATE 事务，新增审计日志 admin_user_updated。
 - 验证：本地 8145 全流程通过（Cookie 映射 [4,5]、旧 Cookie 升级、移除仅删当前账号、A 切 B 后仍免 2FA；白名单空拒绝/* 全开放/规范化/限制生效；角色状态变更审计/自降自禁/最后管理员 last_admin）；测试 DB/settings.toml/临时文件清理完毕，服务停止。
 - 文档：danger_bug.md、api/README.md、demo/demo-user.md、jjwd/rh.md、jjwd/jq.md、CHANGELOG.md、agent/out.md、agent/workbuddy.md。未提交。
+
+## [2026-12-27 22:03] [WorkBuddy] DB-09 标记暂存、DB-10 标记不预置修复（Nginx 配置项）
+
+- `danger_bug.md`：DB-09 状态改为「暂存」（第 3 点已随 DB-02 修复；剩余 setUser 未缓存 2FA 字段、登录页 2FA 过期/超限未切回登录步骤暂不改动）；DB-10 状态改为「不预置修复」（需 Nginx 配置 deny /api/storage/ 等，属部署运维项）；两节详情补充处理决定，顶部状态说明同步。
+- `agent/workbuddy.md` 第五节同步；未改动业务代码。
