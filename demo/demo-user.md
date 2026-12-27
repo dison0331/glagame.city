@@ -102,7 +102,7 @@
 | `providers()` / `publicConfig()` | `GET /api/auth/providers.php`（OIDC 是否启用）/ `GET /api/auth/public-config.php`（注册后缀白名单等） |
 | `sendEmailCode(email, purpose)` | `POST /api/auth/email_code.php`（`purpose` 默认 `register`） |
 | `getTwoFactor()` | `GET /api/auth/two_factor.php`（当前 2FA 状态） |
-| `setupTotp()` / `confirmTotp(code)` / `enableEmailTwoFactor()` / `disableTwoFactor()` | `POST /api/auth/two_factor.php`（`action = setup_totp / confirm_totp / enable_email / disable`） |
+| `setupTotp(password)` / `confirmTotp(code)` / `cancelTotpSetup()` / `enableEmailTwoFactor(password)` / `disableTwoFactor(password)` | `POST /api/auth/two_factor.php`（`action = setup_totp / confirm_totp / cancel_totp / enable_email / disable`）；启用 / 切换 / 关闭需传当前登录密码；TOTP 待确认密钥存会话（10 分钟），确认后才落库 |
 | `getDevices()` / `removeDevice(id)` | `GET /api/auth/devices.php` / `POST { action: 'remove', id }` |
 | `loginUrl()` / `homeFor(user)` / `redirectTarget(fallback)` / `safeRedirect(fallback)` | 登录地址 / 角色默认首页 / `?redirect=` 安全解析 |
 | `handleUnauthorized(err)` | 接口返回 401 时清缓存并跳 `/login?redirect=当前地址` |
@@ -123,7 +123,7 @@
 | `/login`、`/register` | 真实接口（含 2FA 挑战、注册邮箱后缀校验与邮箱验证码） |
 | `/uc` 资料（显示名称 / 用户名 / UUID / 邮箱 / 角色 / 描述 / 注册时间） | 真实后端用户数据（`Auth.ready()` 回填） |
 | `/uc` 修改显示名称 / 描述、修改密码 | 真实落库（`/api/auth/profile.php`、`/password.php`） |
-| `/uc` 身份认证 | 真实：`/api/auth/two_factor.php`（启用 / 确认 TOTP、切换邮箱 2FA、关闭） |
+| `/uc` 身份认证 | 真实：`/api/auth/two_factor.php`（启用 / 确认 TOTP、切换邮箱 2FA、关闭；启用 / 切换 / 关闭前校验当前登录密码） |
 | `/uc` 登录设备 | 真实：`/api/auth/devices.php`（列表 / 移除并退出） |
 | `/uc` 修改电子邮箱弹窗 | 仅保留界面；SMTP / 验证码基础能力已用于注册与 2FA，但**改绑邮箱接口尚未提供**，发送验证码 / 提交提示暂未开放（见 `ooi.md`） |
 | `/uc` 消息中心 | 前端空数据（`MSG_DATA = []`），待后端消息接口 |
@@ -159,7 +159,7 @@ python run.py
 2. **守卫**：未登录访问 `/uc/` 或 `/console/` → 跳 `/login?redirect=…`；普通用户访问 `/console/` 被送回 `/uc/`。
 3. **提权**：`php api/tools/set_role.php <邮箱|用户名|UUID> super_admin`，重新登录后默认进 `/console/`。
 4. **资料 / 改密**：修改显示名称 / 描述、修改密码 → 刷新后仍保留（真实落库）。
-5. **2FA**：`/uc` →「身份认证」启用 TOTP（扫码 / 手动密钥 + 6 位码确认）或切换邮箱验证码 2FA（需先配置 SMTP）；退出重登触发二次验证；同一受信任设备下次登录免验证；`/uc` →「登录设备」可查看并移除设备。
+5. **2FA**：`/uc` →「身份认证」先输入当前登录密码，再启用 TOTP（扫码 / 手动密钥 + 6 位码确认）或切换邮箱验证码 2FA（需先配置 SMTP）；退出重登触发二次验证；同一受信任设备下次登录免验证；`/uc` →「登录设备」可查看并移除设备。
 6. **站点设置 / SMTP**：`/console` →「站点设置」增删后缀白名单、配置 SMTP 并点「测试发信」；测试可用本地假 SMTP（`secure = none`，仅限本地，勿用于生产）。
 7. **风控**：`/console` →「风控」手动添加永久 / 临时黑名单与移除；注意临时封禁以 IP 为单位，会同时拦截本机其他普通账号的认证请求（管理员不受限）。
 8. **游戏草稿**：`/console` →「游戏管理 / 热门推荐」新增、编辑、排序写入 `console-draft`，可导出 JSON / 重置演示。
@@ -253,8 +253,8 @@ SET FOREIGN_KEY_CHECKS = 1;
 - 生产环境必须 HTTPS（Cookie 在 HTTPS 下带 Secure）；建议切 MySQL（`api/config.local.php`，建表脚本 `api/sql/schema.mysql.sql`）。
 - `api/storage/` 禁止公网访问（Apache 用 `.htaccess`，Nginx 加 `location ^~ /api/storage/ { deny all; }`；`php -S` 不读取 `.htaccess`，仅限本机使用）；`settings.toml` 含明文 SMTP 密码，`users.sqlite` 含 TOTP 密钥，均不可提交 Git；`api/tools/set_role.php` 生产环境禁止 Web 访问（仅 CLI 执行）。
 - 写操作有同源校验（Origin / Sec-Fetch-Site）；密码永不明文存储（`password_hash`；注意 bcrypt 仅取前 72 字节，密码上限 257 为字符长度限制）。
-- 建议在 `api/config.local.php` 配置 `site.base_url`：`site.base_url` 为空时邮件中的 `{{site_url}}` 取自请求 `Host` 头，可能受 Host 注入影响；`docs/mail rev.html` 内的静态资源外链域名也应与站点实际域名一致。
-- **0.2.0 审视发现的待加固项**（尚未改代码，详见 `agent/out.md`）：登录 IP 封禁检查位于密码校验之后（可区分 401/403 探测密码）；2FA 变更（启用 / 切换 / 关闭）无二次确认且 `setup_totp` 确认前即写入 `totp_secret`；OIDC 回调未过 2FA；TOTP ±30s 窗口无防重放；邮箱后缀白名单清空即放开全部；多账号共用同一设备 Cookie 的信任覆盖；管理员角色变更无风控审计。
+- 建议在 `api/config.local.php` 配置 `site.base_url`：邮件模板外链已改用 `{{site_url}}` 占位（不写死域名），实际域名由 `site.base_url` 决定；该值为空时仍会退化为按请求 `Host` 头推导，可能受 Host 注入影响。
+- **0.2.0 审视发现的待加固项**（详见 `danger_bug.md`；DB-02 与 DB-04 已在 `fix/security-bugs` 修复，其余尚未改代码）：登录 IP 封禁检查位于密码校验之后（可区分 401/403 探测密码）；OIDC 回调未过 2FA；TOTP ±30s 窗口无防重放；邮箱后缀白名单清空即放开全部；多账号共用同一设备 Cookie 的信任覆盖；管理员角色变更无风控审计。
 
 ---
 

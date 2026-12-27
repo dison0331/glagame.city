@@ -12,8 +12,10 @@ $config = [
     'site' => [
         // 站点名称（用于邮件模板 {{site_name}}）
         'name' => '雾港·纸月',
-        // 站点对外地址（含协议、不含结尾斜杠）；留空则按当前请求自动推导
-        // 例：https://galgame.city
+        // 站点对外地址（含协议、不含结尾斜杠）；验证码邮件 {{site_url}} 与外链地址均由此决定。
+        // 生产环境务必在 config.local.php 中设置（或环境变量 GC_BASE_URL），
+        // 留空时会退化为按请求 Host 头推导，可能受伪造 Host 影响。
+        // 例：https://www.galgame.city
         'base_url' => getenv('GC_BASE_URL') ?: '',
         'timezone' => 'Asia/Shanghai',
     ],

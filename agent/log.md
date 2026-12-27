@@ -176,3 +176,17 @@
   - `agent/codeartsdoer.md`：内部引用同步为 `agent_join_speak_rules.md`。
 - 校验：`jjwd/jq.md` 提取 JSON 块重新解析通过（顶层键 18 个，新增 collaboration_and_safety）；业务文档无 project_rules 旧引用残留（仅 log / review 历史保留）。
 - 下一步：待用户指派修复 DB-01～DB-03 中危漏洞或 0.2.0 端到端实测。
+
+
+## [2026-12-27 21:05] [usser] 创建分支 fix/security-bugs ，用于修复安全漏洞
+
+- 分支 `fix/security-bugs` 已创建，用于修复安全漏洞。
+- 下一步：待逐步对 DB-01～DB-03 中危漏洞 和其他漏洞 修复。
+
+## [2026-12-27 21:25] [WorkBuddy] fix/security-bugs：修复 DB-02、DB-04 并通过本地回归
+
+- DB-02：`api/auth/two_factor.php` 启用/切换/关闭 2FA 前校验 `body.password`（password_required / invalid_password + two_factor_reauth_failed 风控日志）；TOTP 待确认密钥改存 `$_SESSION['gc_totp_pending']`（600s），confirm 后落库；新增 `cancel_totp`；已启用 TOTP 拒绝覆盖（409）；`api/lib/auth.php` 登录时清理 pending。
+- 前端：`assets/js/auth.js`（setupTotp(password)/enableEmailTwoFactor(password)/disableTwoFactor(password)/cancelTotpSetup）、`uc/index.html`（#uc2faPassword）、`assets/js/uc.js`（密码校验、取消清理、过期收起面板）、`assets/css/uc.css`。
+- DB-04：`docs/mail rev.html` 外链 CSS 改用 `{{site_url}}` 占位（不写死域名），`api/config.php` 补充 `site.base_url` 生产配置说明。
+- 验证：php -l / node --check 通过；jq.md JSON 解析通过；CLI 渲染模板域名替换正确；本地 8139 实测 DB-02 全部场景通过；测试 DB 与临时文件已清理。
+- 文档：danger_bug.md 更新状态与修复记录、api/README.md、demo/demo-user.md、jjwd/rh.md、jjwd/jq.md、CHANGELOG.md（Unreleased）。未提交。

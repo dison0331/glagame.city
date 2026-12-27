@@ -393,7 +393,7 @@ function gc_login_session(array $row, ?int $deviceId = null): array
     session_regenerate_id(true);
     $_SESSION['uid'] = (int)$row['id'];
     $_SESSION['login_at'] = time();
-    unset($_SESSION['2fa']);
+    unset($_SESSION['2fa'], $_SESSION['gc_totp_pending']);
     $sessionRowId = gc_session_create((int)$row['id'], $deviceId);
     $_SESSION['usid'] = $sessionRowId;
     gc_touch_last_login((int)$row['id']);

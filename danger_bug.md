@@ -4,7 +4,7 @@
 > 生成时间：2026-12-27
 > 基线：`main` 分支，`VERSION` = `0.2.0`
 > 检查方式：**静态代码审计**（未做端到端实测；本机为 PHP 8.4，目标运行时 PHP 7.4）。逐条均已在当前磁盘代码中定位确认。
-> 状态说明：以下条目**均未修复，仅登记**。修复后请更新本条状态并补回归用例。
+> 状态说明：部分条目已在 `fix/security-bugs` 分支修复（见表格状态与文末「四、修复记录」）；其余条目仍为未修复，仅登记。
 
 ---
 
@@ -13,14 +13,14 @@
 | 编号 | 标题 | 等级 | 主要位置 | 状态 |
 |---|---|---|---|---|
 | DB-01 | 登录 IP 封禁检查位于密码校验之后（可探测密码） | 中 | `api/auth/login.php:29,39-41` | 未修复 |
-| DB-02 | 2FA 高危变更无二次确认 + 未确认 TOTP 密钥残留 | 中 | `api/auth/two_factor.php:55-70,72-115` | 未修复 |
+| DB-02 | 2FA 高危变更无二次确认 + 未确认 TOTP 密钥残留 | 中 | `api/auth/two_factor.php` | 已修复（fix/security-bugs，2026-12-27） |
 | DB-03 | OIDC 回调登录绕过 2FA | 中 | `api/oidc/callback.php:58-60` | 未修复 |
-| DB-04 | 邮件模板域名与 CNAME 不符 + 站点地址依赖 Host 头 | 中 | `docs/mail rev.html:12-13`、`api/lib/bootstrap.php:68-77` | 未修复 |
+| DB-04 | 邮件模板域名与 CNAME 不符 + 站点地址依赖 Host 头 | 中 | `docs/mail rev.html`、`api/config.php`、`api/lib/bootstrap.php:68-77` | 已修复（fix/security-bugs，2026-12-27；生产需配置 `site.base_url`） |
 | DB-05 | TOTP 校验无防重放 | 低-中 | `api/lib/totp.php:75-90` | 未修复 |
 | DB-06 | 全站单一设备 Cookie 导致多账号信任串扰 | 低 | `api/lib/device.php:15-24,122-171` | 未修复 |
 | DB-07 | 邮箱后缀白名单清空即放开全部后缀 | 低 | `api/lib/settings.php:190-208` | 未修复 |
 | DB-08 | 管理员角色/状态变更无审计、最后管理员检查非事务 | 低 | `api/lib/admin.php:155-167` | 未修复 |
-| DB-09 | 前端 2FA 状态处理细节缺陷 | 低 | `assets/js/auth.js`、`assets/js/uc.js` | 未修复 |
+| DB-09 | 前端 2FA 状态处理细节缺陷 | 低 | `assets/js/auth.js`、`assets/js/uc.js` | 部分修复（仅第 3 点随 DB-02 修复：取消 TOTP 通知后端清理；登录页过期/超限提示与 setUser 字段未改） |
 | DB-10 | `api/storage` 敏感文件在 `php -S`/Nginx 下的暴露风险 | 低 | `api/storage/` | 未修复（运维加固） |
 
 ---
@@ -111,3 +111,24 @@
 3. 运维侧先落实 **DB-10**（Nginx 拒绝 `/api/storage/`、生产配置 `site.base_url`）。
 
 > 注：本文件仅登记漏洞.
+
+---
+
+## 四、修复记录（分支 `fix/security-bugs`，2026-12-27）
+
+### DB-02 已修复
+
+- `api/auth/two_factor.php`：
+  - 新增 `gc_two_factor_require_password()`：`setup_totp`、`enable_email`、`disable` 前校验 `body.password`（当前登录密码）；空密码返回 400 `password_required`，错误返回 400 `invalid_password` 并写风控日志 `two_factor_reauth_failed`。
+  - `setup_totp` 不再写库：待确认密钥存于会话 `$_SESSION['gc_totp_pending']`（600 秒有效）；新增 `cancel_totp` 动作清理待确认密钥；已启用 TOTP 时再次 `setup_totp` 返回 409 `totp_already_enabled`，禁止覆盖。
+  - `confirm_totp` 仅从会话待确认密钥校验，通过后才把 `totp_secret` 与 `two_factor_method='totp'` 写入数据库；`enable_email` / `disable` 同步清理会话待确认密钥。
+- `api/lib/auth.php`：`gc_login_session()` 登录时清除 `gc_totp_pending`（防跨账号/会话遗留）。
+- 前端：`assets/js/auth.js`（`setupTotp(password)` / `enableEmailTwoFactor(password)` / `disableTwoFactor(password)` / 新增 `cancelTotpSetup()`）、`uc/index.html`（身份认证新增「当前登录密码」输入框）、`assets/js/uc.js`（提交前校验密码、取消时调用 `cancel_totp`、过期/禁用时收起设置面板）、`assets/css/uc.css`（输入框样式）。
+- 回归验证（本地 PHP 8.4.29 内置服务器 + curl）：无密码/错误密码均 400；`setup_totp` 成功后数据库 `totp_secret` 仍为 NULL；`cancel_totp` 后 `confirm_totp` 返回 `totp_not_setup`；确认后落库且再次 `setup_totp` 返回 409；`disable` / `enable_email` 无密码与错误密码均被拒；风控日志记录 `two_factor_reauth_failed`。测试数据库已清理。
+
+### DB-04 已修复
+
+- `docs/mail rev.html`：两处外链 CSS 由硬编码 `https://www.galgame.city/...` 改为 `{{site_url}}/assets/css/style.css`、`{{site_url}}/assets/css/theme-light.css`，由 `gc_mail_render_code_html()` 用 `gc_base_url()` 渲染。
+- `api/config.php`：补充 `site.base_url` 注释（生产务必在 `config.local.php` 或 `GC_BASE_URL` 配置，留空才退化为 Host 头推导）。
+- 回归验证：`GC_BASE_URL=https://mail-test.example` 渲染模板，输出链接为 `https://mail-test.example/assets/css/style.css`，输出中无 `www.galgame.city`、无残留占位符。
+- 运维待办：生产环境仍需在 `api/config.local.php` 设置 `site.base_url`（否则 Host 头退化逻辑仍在，属于部署配置项）。

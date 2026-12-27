@@ -102,7 +102,7 @@ php api/tools/set_role.php <邮箱|用户名|UUID> super_admin
 | `/api/auth/register.php` | POST | 注册 `{ username, email, password, password2?, nickname?, code? }`，成功后自动登录；受后缀白名单、邮箱验证码与 IP 风控限制 |
 | `/api/auth/login.php` | POST | 登录 `{ account, password }`，`account` 可为邮箱/用户名/UUID；开启 2FA 且设备不受信任时返回 `{ requires2fa: true, method, email?, message }` |
 | `/api/auth/two_factor_login.php` | POST | 完成登录二次验证 `{ action: 'verify' \| 'send_email', code? }`；通过后信任当前设备并建立会话 |
-| `/api/auth/two_factor.php` | GET / POST | 登录用户读取 / 修改自己的 2FA：`setup_totp`、`confirm_totp`、`enable_email`、`disable` |
+| `/api/auth/two_factor.php` | GET / POST | 登录用户读取 / 修改自己的 2FA：`setup_totp`、`confirm_totp`、`cancel_totp`、`enable_email`、`disable`；`setup_totp` / `enable_email` / `disable` 需在 body 传 `password`（当前登录密码）；TOTP 待确认密钥仅存会话（10 分钟），`confirm_totp` 后才落库 |
 | `/api/auth/devices.php` | GET / POST | 登录用户查看登录设备 / 历史设备（`{ devices, currentDeviceId }`）；`action: 'remove', id` 移除并撤销该设备会话 |
 | `/api/auth/email_code.php` | POST | 发送注册邮箱验证码 `{ email, purpose: 'register' }`；受 IP 频控，超限自动临时封禁并记录风控日志 |
 | `/api/auth/public-config.php` | GET | 公开配置：注册允许的邮箱后缀、是否需要邮箱验证、SMTP 是否已配置、2FA 可用方式 |
@@ -217,6 +217,6 @@ return [
 ### 7.4 邮件发送
 
 - `api/lib/mailer.php` 使用 PHP 原生 Socket 实现 SMTP，支持 `ssl` / `tls` / 明文（`none`，仅建议本地测试）与 `AUTH LOGIN` / `AUTH PLAIN`；中文主题使用 MIME 编码。
-- 邮件正文使用 `multipart/alternative`（纯文本兜底 + HTML）；HTML 模板直接读取 `docs/mail rev.html`，支持占位符 `{{code}}`、`{{email}}`、`{{minutes}}`、`{{type}}`、`{{site_name}}`、`{{site_url}}`；SMTP 测试邮件也使用该模板（示例验证码 `000000`）。模板缺失时使用内置简版兜底。
+- 邮件正文使用 `multipart/alternative`（纯文本兜底 + HTML）；HTML 模板直接读取 `docs/mail rev.html`，支持占位符 `{{code}}`、`{{email}}`、`{{minutes}}`、`{{type}}`、`{{site_name}}`、`{{site_url}}`；模板中外链 CSS 同样使用 `{{site_url}}` 占位（不写死域名），实际域名由配置 `site.base_url` 决定（生产请在 `api/config.local.php` 设置）。SMTP 测试邮件也使用该模板（示例验证码 `000000`）。模板缺失时使用内置简版兜底。
 - 未配置 SMTP 时：注册不强制邮箱验证码、`/uc` 邮箱 2FA 不可启用；后台 SMTP 测试接口会明确返回错误信息。
 - `api/lib/email_code.php` 以 bcrypt 哈希保存验证码，新申请会作废旧验证码，校验成功后立即失效。

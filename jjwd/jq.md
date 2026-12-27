@@ -83,7 +83,7 @@
     "assets/css/theme-light.css": "亮色主题变量（暖米黄底 + 蓝紫主色）",
     "assets/css/uc.css": "用户后台 /uc 页面级样式（左侧栏 + 顶栏 + 标签页 + 弹窗，断点 768px）",
     "assets/css/console.css": "管理后台 /console 页面级样式（侧栏 + 统计卡 + 表格 + 用户管理表头/徽章 + 开关 + 弹窗，断点 960/768px）",
-    "assets/js/auth.js": "登录态（PHP 服务端会话 + localStorage['site-auth'] 首屏缓存）与页面守卫（window.Auth：get/isLoggedIn/isAdmin/isAdminUser/ready/refresh/fetchMe/login/verifyTwoFactor/sendTwoFactorEmail/register/logout/updateProfile/changePassword/providers/publicConfig/sendEmailCode/getTwoFactor/setupTotp/confirmTotp/enableEmailTwoFactor/disableTwoFactor/getDevices/removeDevice/loginUrl/homeFor/redirectTarget/handleUnauthorized/requireLogin/requireAdmin/safeRedirect）",
+    "assets/js/auth.js": "登录态（PHP 服务端会话 + localStorage['site-auth'] 首屏缓存）与页面守卫（window.Auth：get/isLoggedIn/isAdmin/isAdminUser/ready/refresh/fetchMe/login/verifyTwoFactor/sendTwoFactorEmail/register/logout/updateProfile/changePassword/providers/publicConfig/sendEmailCode/getTwoFactor/setupTotp(password)/confirmTotp(code)/cancelTotpSetup()/enableEmailTwoFactor(password)/disableTwoFactor(password)/getDevices/removeDevice/loginUrl/homeFor/redirectTarget/handleUnauthorized/requireLogin/requireAdmin/safeRedirect）",
     "assets/js/config.js": "站点配置（唯一配置入口）",
     "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
     "assets/js/hotgames.js": "热门游戏模块 window.HotGames",
@@ -189,7 +189,7 @@
       },
       "responsive": "< 768px 侧边栏转抽屉（#ucMenuBtn + #ucScrim），显示 .uc-mobile-bar",
       "auth_guard": "head 同步加载 auth.js 并调用 Auth.requireLogin()；未登录 location.replace('/login?redirect=' + encodeURIComponent(pathname + search))",
-      "notes": "页面为真实后端数据；修改资料、密码落库；身份认证已接 /api/auth/two_factor.php（TOTP / 邮箱 2FA / 关闭）与 /api/auth/devices.php（设备列表 / 移除）；修改邮箱弹窗仍保留并提示未接入（不做假修改）；退出登录调用 Auth.logout()。"
+      "notes": "页面为真实后端数据；修改资料、密码落库；身份认证已接 /api/auth/two_factor.php（TOTP / 邮箱 2FA / 关闭；启用 / 切换 / 关闭需校验 #uc2faPassword 当前登录密码，取消 TOTP 设置调用 cancel_totp 清理会话待确认密钥）与 /api/auth/devices.php（设备列表 / 移除）；修改邮箱弹窗仍保留并提示未接入（不做假修改）；退出登录调用 Auth.logout()。"
     },
     {
       "path": "assets/js/auth.js",
@@ -206,7 +206,7 @@
         "logout": "POST /api/auth/logout.php；成功或 401 → 清缓存并返回 true；其他失败保留登录态返回 false",
         "updateProfile / changePassword": "POST /api/auth/profile.php、/password.php（401 由调用方 handleUnauthorized 处理）",
         "publicConfig / sendEmailCode": "GET /api/auth/public-config.php；POST /api/auth/email_code.php { email, purpose:'register' }",
-        "getTwoFactor / setupTotp / confirmTotp / enableEmailTwoFactor / disableTwoFactor": "GET/POST /api/auth/two_factor.php",
+        "getTwoFactor / setupTotp / confirmTotp / cancelTotpSetup / enableEmailTwoFactor / disableTwoFactor": "GET/POST /api/auth/two_factor.php；setupTotp(password) / enableEmailTwoFactor(password) / disableTwoFactor(password) 需当前登录密码；cancelTotpSetup() → action cancel_totp",
         "getDevices / removeDevice": "GET/POST /api/auth/devices.php（removeDevice(id) → action:'remove'）",
         "providers": "GET /api/auth/providers.php（探测 OIDC）",
         "loginUrl": "返回 '/login?redirect=' + encodeURIComponent(pathname + search)",
@@ -242,7 +242,7 @@
         "initKeys: Esc 关闭最上层弹窗→编辑菜单→抽屉；Ctrl/Cmd+Enter 提交当前弹窗表单",
         "initPwdToggles: [data-toggle-pwd] 切换密码输入框 type 与眼睛图标",
         "initForms: [data-close-modal] 关闭所在弹窗；资料/改密/修改邮箱校验与提交（修改邮箱仍提示未接入）；401 → Auth.handleUnauthorized",
-        "initIdentity / loadTwoFactor / renderTwoFactor: 进入「身份认证」时 GET /api/auth/two_factor.php 渲染当前方式；启用 TOTP → setup_totp 展示密钥/otpauth + confirm_totp；启用邮箱 → enable_email；关闭 → disable（二次确认）",
+        "initIdentity / loadTwoFactor / renderTwoFactor: 进入「身份认证」时 GET /api/auth/two_factor.php 渲染当前方式；启用 / 切换 / 关闭前读取 #uc2faPassword 作为当前登录密码；启用 TOTP → setup_totp(password) 展示密钥/otpauth + confirm_totp(code)（取消 → cancel_totp 清理并隐藏面板）；启用邮箱 → enable_email(password)；关闭 → disable(password)（二次确认）；totp_not_setup / totp_disabled 时收起设置面板",
         "initDevices / loadDevices / renderDevices: 进入「登录设备」或点刷新时 GET /api/auth/devices.php，渲染当前/历史设备与移除按钮；移除当前设备二次确认后调 removeDevice(id)，wasCurrent=true 时跳登录页；其他设备移除后重拉列表"
       ]
     },
@@ -431,7 +431,7 @@
       "POST /api/auth/register.php": "{ username, email, password, password2?, nickname?, code? } → 201 + user；受邮箱后缀白名单、邮箱验证码（SMTP 已配置且启用时）与 IP 风控限制",
       "POST /api/auth/login.php": "{ account, password } → user；2FA 开启且设备未受信任时返回 { requires2fa:true, method:'totp'|'email', email?, message }（account 可为邮箱/用户名/UUID）",
       "POST /api/auth/two_factor_login.php": "{ action:'verify'|'send_email', code? }；校验通过后信任设备并建立会话",
-      "GET/POST /api/auth/two_factor.php": "登录用户读取 / 修改 2FA：setup_totp / confirm_totp / enable_email / disable",
+      "GET/POST /api/auth/two_factor.php": "登录用户读取 / 修改 2FA：setup_totp / confirm_totp / cancel_totp / enable_email / disable；setup_totp / enable_email / disable 需 body.password（当前登录密码，缺失 password_required、错误 invalid_password 并记 two_factor_reauth_failed）；TOTP 待确认密钥存 $_SESSION['gc_totp_pending']（600s），confirm_totp 后落库，已启用 TOTP 时拒绝覆盖（409 totp_already_enabled）",
       "GET/POST /api/auth/devices.php": "GET → { devices, currentDeviceId }；POST { action:'remove', id } 移除设备并撤销会话（当前设备返回 wasCurrent=true）",
       "POST /api/auth/email_code.php": "{ email, purpose:'register' } 发送注册验证码；受 IP 频控，超限 429 并自动临时封禁",
       "GET /api/auth/public-config.php": "公开配置：注册允许后缀、email_verification_required、smtp_configured、two_factor 可用性",
@@ -466,10 +466,10 @@
     ],
     "admin_bootstrap": "php api/tools/set_role.php <邮箱|用户名|UUID> super_admin（register 默认角色 user）；/console 用户管理可设置角色 / 启用禁用（不可自降自禁，至少保留一个可用管理员）",
     "frontend": {
-      "assets/js/auth.js": "window.Auth：get / setUser / clearCache / isLoggedIn / isAdmin / isAdminUser / ready / refresh / fetchMe / login(account,password) / verifyTwoFactor(code) / sendTwoFactorEmail() / register(payload) / publicConfig() / sendEmailCode(email,purpose) / getTwoFactor() / setupTotp() / confirmTotp(code) / enableEmailTwoFactor() / disableTwoFactor() / getDevices() / removeDevice(id) / logout / updateProfile / changePassword / providers",
+      "assets/js/auth.js": "window.Auth：get / setUser / clearCache / isLoggedIn / isAdmin / isAdminUser / ready / refresh / fetchMe / login(account,password) / verifyTwoFactor(code) / sendTwoFactorEmail() / register(payload) / publicConfig() / sendEmailCode(email,purpose) / getTwoFactor() / setupTotp(password) / confirmTotp(code) / cancelTotpSetup() / enableEmailTwoFactor(password) / disableTwoFactor(password) / getDevices() / removeDevice(id) / logout / updateProfile / changePassword / providers",
       "login/index.html": "登录表单 POST /api/auth/login.php；若 requires2fa 则展示 #twoFactorForm（TOTP/邮箱码、60s 重发、返回登录），调 verifyTwoFactor / sendTwoFactorEmail；成功后 redirectTarget(homeFor(user))",
       "register/index.html": "读取 publicConfig 显示允许邮箱后缀与邮箱验证码字段；发送验证码 60s 倒计时；提交携带 code；成功自动登录跳转",
-      "uc/index.html + uc.js": "真实用户资料；身份认证支持 TOTP 启用/确认、邮箱 2FA、关闭；登录设备列表/移除并退出；修改邮箱仍未接入；退出调用接口",
+      "uc/index.html + uc.js": "真实用户资料；身份认证支持 TOTP 启用/确认、邮箱 2FA、关闭（启用 / 切换 / 关闭前校验 #uc2faPassword 当前登录密码，取消调用 cancel_totp）；登录设备列表/移除并退出；修改邮箱仍未接入；退出调用接口",
       "console.js": "管理员信息/退出；总览统计；用户管理（含新增用户）；站点设置（后缀 chips、SMTP 与测试、安全策略）；风控（封禁增删、日志、策略）",
       "公共页面": "index / about / bbc / hot / login / register 均引入 auth.js 同步导航账户区"
     },
@@ -510,7 +510,7 @@
       "endpoint": "POST /api/auth/email_code.php { email, purpose:'register' }",
       "verify_usage": "register.php 的 code 字段；login_2fa 由 two_factor_login.php 校验",
       "storage": "gc_email_codes（bcrypt 哈希、过期时间、尝试次数、used_at）",
-      "html_template": "docs/mail rev.html（multipart/alternative：text/plain + text/html；占位符 code/email/minutes/type/site_name/site_url；SMTP 测试邮件也使用同一模板）",
+      "html_template": "docs/mail rev.html（multipart/alternative：text/plain + text/html；占位符 code/email/minutes/type/site_name/site_url；外链 CSS 使用 {{site_url}} 占位、不写死域名，域名由 site.base_url 决定；SMTP 测试邮件也使用同一模板）",
       "ttl_minutes": 10,
       "max_attempts": 5,
       "rate_limit": "按 IP 统计窗口内 email_code_request 事件；默认 10 分钟 10 次，第 11 次返回 429 email_code_rate_limited 并自动临时封禁 30 分钟 + 风控日志",
@@ -522,7 +522,7 @@
       "endpoints": {
         "POST /api/auth/login.php": "2FA 开启且设备未受信任 → { requires2fa:true, method, email?, message }",
         "POST /api/auth/two_factor_login.php": "{ action:'verify'|'send_email', code? }；verify 通过后设备标记受信任并建立会话；pending 状态存 $_SESSION['2fa']（600s）",
-        "GET/POST /api/auth/two_factor.php": "读取 / 设置 2FA：setup_totp / confirm_totp / enable_email / disable"
+        "GET/POST /api/auth/two_factor.php": "读取 / 设置 2FA：setup_totp / confirm_totp / cancel_totp / enable_email / disable；setup_totp / enable_email / disable 需当前登录密码（password）；待确认 TOTP 密钥存会话 600s，confirm_totp 后落库"
       },
       "trusted_device": "gc_login_devices.two_factor_verified=1；通过 2FA 或启用 2FA 时标记当前设备；重新启用/切换 2FA 重置其他设备；disable 重置全部设备",
       "libraries": ["api/lib/totp.php", "api/lib/device.php"]

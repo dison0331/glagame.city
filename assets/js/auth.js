@@ -256,10 +256,10 @@
     });
   }
 
-  function setupTotp() {
+  function setupTotp(password) {
     return request('/auth/two_factor.php', {
       method: 'POST',
-      body: { action: 'setup_totp' }
+      body: { action: 'setup_totp', password: password || '' }
     });
   }
 
@@ -273,20 +273,27 @@
     });
   }
 
-  function enableEmailTwoFactor() {
+  function cancelTotpSetup() {
     return request('/auth/two_factor.php', {
       method: 'POST',
-      body: { action: 'enable_email' }
+      body: { action: 'cancel_totp' }
+    });
+  }
+
+  function enableEmailTwoFactor(password) {
+    return request('/auth/two_factor.php', {
+      method: 'POST',
+      body: { action: 'enable_email', password: password || '' }
     }).then(function (data) {
       mePromise = Promise.resolve(data.user);
       return setUser(data.user);
     });
   }
 
-  function disableTwoFactor() {
+  function disableTwoFactor(password) {
     return request('/auth/two_factor.php', {
       method: 'POST',
-      body: { action: 'disable' }
+      body: { action: 'disable', password: password || '' }
     }).then(function (data) {
       mePromise = Promise.resolve(data.user);
       return setUser(data.user);
@@ -483,6 +490,7 @@
     getTwoFactor: getTwoFactor,
     setupTotp: setupTotp,
     confirmTotp: confirmTotp,
+    cancelTotpSetup: cancelTotpSetup,
     enableEmailTwoFactor: enableEmailTwoFactor,
     disableTwoFactor: disableTwoFactor,
     getDevices: getDevices,

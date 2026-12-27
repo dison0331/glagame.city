@@ -210,7 +210,7 @@ jjwd/                         交接文档（就是本目录）
   - 顶栏：头像、显示名称、`@用户名`、右侧「编辑」按钮；下方为内容区；
   - 标签页（4 个）：详情、通知配置、身份认证、登录设备；
   - **详情**：信息表 7 行 —— 显示名称 / 用户名 / UUID / 电子邮箱（已验证时显示绿色图标）/ 角色 / 描述 / 注册时间（均为真实用户数据）；
-  - **身份认证**：真实接口 `/api/auth/two_factor.php` —— 启用 TOTP 随机码（密钥 / `otpauth://` 确认）、切换邮箱验证码 2FA、关闭（详见第十五节第 3 小节）；
+  - **身份认证**：真实接口 `/api/auth/two_factor.php` —— 启用 TOTP 随机码（先校验当前登录密码，密钥 / `otpauth://` 确认）、切换邮箱验证码 2FA、关闭（均需当前登录密码，详见第十五节第 3 小节）；
   - **登录设备**：真实接口 `/api/auth/devices.php` —— 设备列表（当前 / 在线 / 受信任徽章、IP、最近活动等）与移除设备（详见第十五节第 4 小节）；
   - **通知配置**：仍为空态占位卡片「暂无通知配置」（后端暂无通知接口，见 `ooi.md`）；
   - 页脚：`Powered by 雾港·纸月`。
@@ -388,14 +388,15 @@ jjwd/                         交接文档（就是本目录）
 - 管理员新增用户（`/api/admin/user_create.php`）：可用任意合法邮箱，不校验后缀、不发验证码，直接建号。
 - 邮箱验证码：`api/lib/email_code.php` 生成 6 位随机码，bcrypt 存库；新申请作废旧码；过期 / 错误次数超限自动失效；SMTP 发送失败会记风控日志并返回可见错误。
 - 频控：按 IP 统计窗口内 `email_code_request` 事件，超过上限返回 429，风险开时自动加临时黑名单并写 `email_code_rate_limit` / `ip_block_added` 日志。默认正好允许 10 次请求，第 11 次触发封禁。
-- 邮件格式：`gc_smtp_send()` 发送 `multipart/alternative`（纯文本兜底 + HTML）；HTML 直接读取并使用 `docs/mail rev.html` 的模板与版式，占位符为 `{{code}}` / `{{email}}` / `{{minutes}}` / `{{type}}` / `{{site_name}}` / `{{site_url}}`；注册、登录 2FA 与 SMTP 测试邮件统一使用该格式。
+- 邮件格式：`gc_smtp_send()` 发送 `multipart/alternative`（纯文本兜底 + HTML）；HTML 直接读取并使用 `docs/mail rev.html` 的模板与版式，占位符为 `{{code}}` / `{{email}}` / `{{minutes}}` / `{{type}}` / `{{site_name}}` / `{{site_url}}`；模板中外链 CSS 使用 `{{site_url}}` 占位（不写死域名），实际地址由部署配置 `site.base_url` 决定（生产务必在 `api/config.local.php` 设置）；注册、登录 2FA 与 SMTP 测试邮件统一使用该格式。
 
 ### 3. 2FA（`/uc` →「身份认证」）
 
 - 两种方式：
-  - **TOTP 随机码**：`setup_totp` 生成 Base32 密钥并展示密钥 / `otpauth://` 链接；输入验证器 6 位码 `confirm_totp` 后生效。
-  - **邮箱验证码**：`enable_email` 直接切换，登录时向绑定邮箱发送 6 位码。
-  - 关闭（`disable`）会清空 TOTP 密钥，并重置所有设备信任标记。
+  - **TOTP 随机码**：`setup_totp` 先校验当前登录密码，再生成 Base32 密钥并展示密钥 / `otpauth://` 链接；待确认密钥仅存会话（10 分钟，不写库）；输入验证器 6 位码 `confirm_totp` 后才写入 `totp_secret` 并生效；`cancel_totp` 清理待确认密钥；已启用 TOTP 时拒绝直接覆盖（409）。
+  - **邮箱验证码**：`enable_email` 校验当前登录密码后切换，登录时向绑定邮箱发送 6 位码。
+  - 关闭（`disable`）校验当前登录密码，清空 TOTP 密钥并重置所有设备信任标记。
+- 二次确认：所有变更类动作（`setup_totp` / `enable_email` / `disable`）需在 `body.password` 传当前登录密码；空密码 `password_required`、密码错误 `invalid_password`（并记风控日志 `two_factor_reauth_failed`）；`/uc`「身份认证」面板提供「当前登录密码」输入框。
 - 登录流程：`login.php` 密码验证通过后，若账号开启 2FA 且当前设备未标记受信任，则返回 `{ requires2fa: true, method, email?, message }`；前端展示二次验证表单，调用 `two_factor_login.php`（`verify` / `send_email`）。
 - 通过验证后：设备标记 `two_factor_verified = 1`（受信任），建立会话；下次同一设备登录跳过 2FA。开启 / 切换 2FA 时当前设备自动信任，其他设备信任会被重置。
 - 登录页 2FA 表单支持 TOTP 或邮箱验证码、邮箱重发（60s 倒计时）、返回登录；验证码错误会累加尝试次数并写 `two_factor_failed` 日志。

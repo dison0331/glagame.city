@@ -3,6 +3,13 @@
 本项目版本号统一采用三段式（语义化版本）：`主版本号.次版本号.修订号`（MAJOR.MINOR.PATCH，如 V0.1.0）。
 所有对外展示位置（VERSION 文件、页面「关于/版本」、发布标签、安装包名）须保持一致。
 
+## [Unreleased] - 2026-12-27
+
+### 安全修复
+
+- **DB-02**：2FA 启用 / 切换 / 关闭前校验当前登录密码（`api/auth/two_factor.php`；缺失 `password_required`、错误 `invalid_password`，失败写风控日志 `two_factor_reauth_failed`）；`setup_totp` 待确认密钥改存会话（10 分钟）不再提前落库，新增 `cancel_totp` 清理；`confirm_totp` 通过后才写入 `totp_secret`；已启用 TOTP 时拒绝覆盖（409 `totp_already_enabled`）。`/uc` 身份认证新增「当前登录密码」输入框，取消 TOTP 设置会调用 `cancel_totp`。
+- **DB-04**：`docs/mail rev.html` 外链 CSS 改用 `{{site_url}}` 占位、不再写死域名，实际地址由 `site.base_url` 决定（`api/config.php` 补充生产配置说明）；`api/lib/auth.php` 登录时清除会话待确认 TOTP 密钥。
+
 ## [0.2.0] - 2026-12-26
 
 ### 新增（安全能力与后台风控）
