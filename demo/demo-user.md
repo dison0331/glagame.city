@@ -45,7 +45,7 @@
 - 密码规则（注册与 `/uc` 改密一致）：**5–257 位**，仅允许字母、数字与 `!@#$%^&*.?`。
 - **邮箱后缀白名单**：普通注册仅允许后台配置的邮箱后缀，默认 `gmail.com`、`qq.com`、`163.com`、`126.com`；`/api/auth/public-config.php` 向前端提供当前配置；后端 `register.php` 强校验（否则 `email_suffix_not_allowed`）。
 - **邮箱验证码**：`settings.toml` 的 `require_email_verification = true` **且 SMTP 已配置**时，普通注册必须提交 `code`（6 位数字，10 分钟有效，最多尝试 5 次，bcrypt 存库，新申请作废旧码）。SMTP 未配置时不强制。
-- **频控与风控**：邮箱验证码按 IP 限制（默认 10 分钟 10 次），超限返回 429 并自动临时封禁该 IP 30 分钟、写入风控日志。注册、验证码申请、登录、2FA 校验受 IP 黑名单拦截（管理员账号不受登录限制，可登录后台解封）。
+- **频控与风控**：邮箱验证码按 IP 限制（默认 10 分钟 10 次），超限返回 429 并自动临时封禁该 IP 30 分钟、写入风控日志。注册、验证码申请、登录、2FA 校验受 IP 黑名单拦截；登录接口对非管理员账号（含不存在账号）在密码校验前即返回 403 `ip_blocked`，被封 IP 下无法区分密码是否正确；管理员账号不受登录限制，可登录后台解封。
 - **管理员新增用户**（`/api/admin/user_create.php`）：可用任意合法邮箱，不校验后缀、不发验证码，直接建号（用于绕过白名单或 SMTP 未配置时的人工开号）。
 - 注册成功自动登录并返回用户信息，前端跳 `/uc/`。
 
@@ -254,7 +254,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 - `api/storage/` 禁止公网访问（Apache 用 `.htaccess`，Nginx 加 `location ^~ /api/storage/ { deny all; }`；`php -S` 不读取 `.htaccess`，仅限本机使用）；`settings.toml` 含明文 SMTP 密码，`users.sqlite` 含 TOTP 密钥，均不可提交 Git；`api/tools/set_role.php` 生产环境禁止 Web 访问（仅 CLI 执行）。
 - 写操作有同源校验（Origin / Sec-Fetch-Site）；密码永不明文存储（`password_hash`；注意 bcrypt 仅取前 72 字节，密码上限 257 为字符长度限制）。
 - 建议在 `api/config.local.php` 配置 `site.base_url`：邮件模板外链已改用 `{{site_url}}` 占位（不写死域名），实际域名由 `site.base_url` 决定；该值为空时仍会退化为按请求 `Host` 头推导，可能受 Host 注入影响。
-- **0.2.0 审视发现的待加固项**（详见 `danger_bug.md`；DB-02 与 DB-04 已在 `fix/security-bugs` 修复，其余尚未改代码）：登录 IP 封禁检查位于密码校验之后（可区分 401/403 探测密码）；OIDC 回调未过 2FA；TOTP ±30s 窗口无防重放；邮箱后缀白名单清空即放开全部；多账号共用同一设备 Cookie 的信任覆盖；管理员角色变更无风控审计。
+- **0.2.0 审视发现的待加固项**（详见 `danger_bug.md`；DB-01、DB-02 与 DB-04 已在 `fix/security-bugs` 修复，其余尚未改代码）：OIDC 回调未过 2FA；TOTP ±30s 窗口无防重放；邮箱后缀白名单清空即放开全部；多账号共用同一设备 Cookie 的信任覆盖；管理员角色变更无风控审计。
 
 ---
 

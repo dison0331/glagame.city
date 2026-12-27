@@ -21,6 +21,15 @@ if ($account === '' || $password === '') {
 }
 
 $row = gc_find_user_by_account($account);
+
+// IP 封禁拦截：非管理员账号（含不存在的账号）在密码校验之前检查，
+// 避免被封 IP 通过 401/403 差异探测密码或枚举账号；
+// 管理员账号允许在封禁 IP 下登录，以便进入后台管理风控 / 解除封禁。
+$isAdminAccount = $row && gc_is_admin_role((string)($row['role'] ?? 'user'));
+if (!$isAdminAccount) {
+    gc_require_ip_allowed();
+}
+
 if (!$row || !isset($row['password_hash']) || $row['password_hash'] === null || $row['password_hash'] === '') {
     // 统一提示，避免枚举账号
     gc_risk_log('login_failed', 'account=' . mb_substr($account, 0, 5, 'UTF-8') . '***;reason=invalid');
@@ -33,11 +42,6 @@ if (!password_verify($password, (string)$row['password_hash'])) {
 if ((string)($row['status'] ?? 'active') !== 'active') {
     gc_risk_log('login_failed', 'reason=disabled', null, (int)$row['id']);
     gc_fail('账号已被禁用，请联系管理员', 403, 'account_disabled');
-}
-
-// IP 封禁拦截：管理员账号允许在封禁 IP 下登录以便管理风控 / 解除封禁
-if (!gc_is_admin_role((string)($row['role'] ?? 'user'))) {
-    gc_require_ip_allowed();
 }
 
 // 算法升级时自动重算哈希

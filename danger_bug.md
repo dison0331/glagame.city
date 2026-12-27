@@ -12,7 +12,7 @@
 
 | 编号 | 标题 | 等级 | 主要位置 | 状态 |
 |---|---|---|---|---|
-| DB-01 | 登录 IP 封禁检查位于密码校验之后（可探测密码） | 中 | `api/auth/login.php:29,39-41` | 未修复 |
+| DB-01 | 登录 IP 封禁检查位于密码校验之后（可探测密码） | 中 | `api/auth/login.php` | 已修复（fix/security-bugs，2026-12-27） |
 | DB-02 | 2FA 高危变更无二次确认 + 未确认 TOTP 密钥残留 | 中 | `api/auth/two_factor.php` | 已修复（fix/security-bugs，2026-12-27） |
 | DB-03 | OIDC 回调登录绕过 2FA | 中 | `api/oidc/callback.php:58-60` | 未修复 |
 | DB-04 | 邮件模板域名与 CNAME 不符 + 站点地址依赖 Host 头 | 中 | `docs/mail rev.html`、`api/config.php`、`api/lib/bootstrap.php:68-77` | 已修复（fix/security-bugs，2026-12-27；生产需配置 `site.base_url`） |
@@ -115,6 +115,17 @@
 ---
 
 ## 四、修复记录（分支 `fix/security-bugs`，2026-12-27）
+
+### DB-01 已修复
+
+- `api/auth/login.php`：将 IP 封禁检查移到密码校验之前——
+  - 先按 `account` 查询用户并判断是否管理员；**非管理员账号（含不存在的账号）**在 `password_verify` 之前调用 `gc_require_ip_allowed()`，被封 IP 下一律返回 403 `ip_blocked`，不再出现「错密码 401、正确密码 403」的差异，也不暴露账号是否存在。
+  - 管理员账号仍跳过该检查，可在封禁 IP 下登录后台处理风控 / 解封（保留原有设计）。
+- 回归验证（本地 PHP 8.4.29 内置服务器 + curl，127.0.0.1 临时封禁 30 分钟）：
+  - 封禁中：普通用户 + 错误密码 / 普通用户 + 正确密码 / 不存在账号 → 均 403 `ip_blocked`（响应一致）；管理员 + 错误密码 → 401 `invalid_credentials`；管理员 + 正确密码 → 200 登录成功。
+  - 解封后：普通用户错误密码 → 401 `invalid_credentials`；正确密码 → 200 登录成功。
+  - 风控日志：封禁期间 3 次 `ip_blocked_access`；管理员错误密码与解封后普通用户错误密码各写入 `login_failed`。测试数据库已清理。
+- 已知边界：管理员账号因保留「封禁 IP 可登录解封」豁免，仍可在封禁 IP 下进行密码校验（设计取舍，已在 `api/README.md` 与 `jjwd/rh.md` 说明）。
 
 ### DB-02 已修复
 

@@ -460,7 +460,7 @@
       "邮箱后缀白名单：普通注册强校验；管理员后台创建用户可绕过",
       "邮箱验证码：bcrypt 存储、10 分钟有效、最多 5 次尝试、新申请作废旧码；SMTP 使用 ssl/tls/none + AUTH LOGIN/PLAIN",
       "验证码按 IP 频控（默认 10 分钟 10 次），超限 429 + 自动临时封禁 30 分钟 + 风控日志上报",
-      "IP 封禁拦截普通账号认证流程；管理员账号可在封禁 IP 下登录以解封",
+      "IP 封禁拦截普通账号认证流程；管理员账号可在封禁 IP 下登录以解封；login.php 在密码校验前检查非管理员账号（含不存在账号）并统一返回 403 ip_blocked",
       "2FA：TOTP（Base32 密钥、otpauth URI）与邮箱验证码；通过后设备信任标记（数据库存 sha256），新设备/被移除设备需重新 2FA",
       "会话记录校验 session_id 哈希并滑动续期；移除当前设备立即失效并清 gc_device Cookie"
     ],
@@ -545,7 +545,7 @@
         "GET /api/admin/risk.php": "{ blocks, logs, policy:{ email_verify, risk, client_ip } }",
         "POST /api/admin/risk.php": "action: add_blacklist | add_temp(minutes 1-10080，默认 block_minutes) | remove"
       },
-      "enforcement": "普通账号 register / email_code / login / two_factor_login 被拦截返回 403 ip_blocked；管理员账号可在封禁 IP 下登录以解封",
+      "enforcement": "普通账号 register / email_code / login / two_factor_login 被拦截返回 403 ip_blocked；login 对非管理员账号（含不存在账号）在密码校验前先查 IP 封禁（统一 403，不区分密码对错）；管理员账号可在封禁 IP 下登录以解封",
       "auto_block": "邮箱验证码频控超限时若 risk.enabled，自动 temp 封禁该 IP block_minutes（默认 30 分钟）",
       "events": ["email_code_request", "email_code_rate_limit", "ip_block_added", "ip_blocked_access", "email_code_failed", "email_code_send_failed", "login_failed", "two_factor_failed", "two_factor_changed", "device_removed", "admin_settings_updated", "admin_user_created", "smtp_test_sent", "smtp_test_failed"],
       "frontend": "console/index.html 风控视图（#riskBlocksBody / #riskLogsBody / #riskPolicyInfo）；console.js loadRisk/renderRisk"

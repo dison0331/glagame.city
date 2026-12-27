@@ -100,7 +100,7 @@ php api/tools/set_role.php <邮箱|用户名|UUID> super_admin
 | 接口 | 方法 | 说明 |
 |------|------|------|
 | `/api/auth/register.php` | POST | 注册 `{ username, email, password, password2?, nickname?, code? }`，成功后自动登录；受后缀白名单、邮箱验证码与 IP 风控限制 |
-| `/api/auth/login.php` | POST | 登录 `{ account, password }`，`account` 可为邮箱/用户名/UUID；开启 2FA 且设备不受信任时返回 `{ requires2fa: true, method, email?, message }` |
+| `/api/auth/login.php` | POST | 登录 `{ account, password }`，`account` 可为邮箱/用户名/UUID；开启 2FA 且设备不受信任时返回 `{ requires2fa: true, method, email?, message }`；IP 封禁下非管理员账号在校验密码前返回 403 `ip_blocked` |
 | `/api/auth/two_factor_login.php` | POST | 完成登录二次验证 `{ action: 'verify' \| 'send_email', code? }`；通过后信任当前设备并建立会话 |
 | `/api/auth/two_factor.php` | GET / POST | 登录用户读取 / 修改自己的 2FA：`setup_totp`、`confirm_totp`、`cancel_totp`、`enable_email`、`disable`；`setup_totp` / `enable_email` / `disable` 需在 body 传 `password`（当前登录密码）；TOTP 待确认密钥仅存会话（10 分钟），`confirm_totp` 后才落库 |
 | `/api/auth/devices.php` | GET / POST | 登录用户查看登录设备 / 历史设备（`{ devices, currentDeviceId }`）；`action: 'remove', id` 移除并撤销该设备会话 |
@@ -125,7 +125,7 @@ php api/tools/set_role.php <邮箱|用户名|UUID> super_admin
 - 保护规则：不能修改当前登录账号的管理员角色 / 禁用自己；系统至少保留一个可用的管理员账号。
 - 禁用用户后，其已有会话会在下一次请求校验时失效（`gc_current_user()` 每次都会检查 `status`）。
 - 前端 `/console` 的用户管理页、总览统计、站点设置与风控页调用上述接口。
-- IP 封禁默认拦截普通账号的注册 / 邮箱验证码申请 / 登录 / 二次验证；管理员账号允许在封禁 IP 下登录后台处理风控与解封。
+- IP 封禁默认拦截普通账号的注册 / 邮箱验证码申请 / 登录 / 二次验证；登录接口对非管理员账号（含不存在的账号）在密码校验之前执行 IP 封禁检查（统一返回 403 `ip_blocked`，避免通过 401/403 差异探测密码或枚举账号）；管理员账号允许在封禁 IP 下登录后台处理风控与解封。
 
 会话说明：
 

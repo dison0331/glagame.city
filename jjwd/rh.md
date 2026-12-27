@@ -413,6 +413,7 @@ jjwd/                         交接文档（就是本目录）
 - `api/lib/risk.php`：获取客户端 IP（默认 `REMOTE_ADDR`，可选信任反代）、写风控日志 `gc_risk_logs`、维护 `gc_ip_blocks`。
 - 封禁类型：永久黑名单（`blacklist`，无过期时间）与临时黑名单（`temp`，1–10080 分钟）；后台风控面板可添加 / 移除。
 - 拦截范围：普通账号的注册、邮箱验证码申请、登录、2FA 登录校验；管理员账号可在封禁 IP 下登录后台以处理风控 / 解封。
+- 登录拦截顺序：`login.php` 对非管理员账号（含不存在的账号）在密码校验之前执行 IP 封禁检查，被封 IP 下统一返回 403 `ip_blocked`（不再通过 401/403 差异暴露密码对错或账号是否存在）；管理员豁免该检查以便解封。
 - 风控日志事件：`email_code_request`、`email_code_rate_limit`、`ip_block_added`、`ip_blocked_access`、`email_code_failed`、`email_code_send_failed`、`login_failed`、`two_factor_failed`、`two_factor_changed`、`device_removed`、`admin_settings_updated`、`admin_user_created`、`smtp_test_sent/failed` 等。
 
 ### 6. 验证与测试环境提醒

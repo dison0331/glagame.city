@@ -190,3 +190,9 @@
 - DB-04：`docs/mail rev.html` 外链 CSS 改用 `{{site_url}}` 占位（不写死域名），`api/config.php` 补充 `site.base_url` 生产配置说明。
 - 验证：php -l / node --check 通过；jq.md JSON 解析通过；CLI 渲染模板域名替换正确；本地 8139 实测 DB-02 全部场景通过；测试 DB 与临时文件已清理。
 - 文档：danger_bug.md 更新状态与修复记录、api/README.md、demo/demo-user.md、jjwd/rh.md、jjwd/jq.md、CHANGELOG.md（Unreleased）。未提交。
+
+## [2026-12-27 21:33] [WorkBuddy] fix/security-bugs：修复 DB-01（登录 IP 封禁检查移到密码校验前）
+
+- `api/auth/login.php`：非管理员账号（含不存在账号）在 password_verify 前执行 `gc_require_ip_allowed()`，被封 IP 统一 403 ip_blocked（无 401/403 密码探测差异、不暴露账号存在性）；管理员豁免以允许封禁 IP 下登录解封。
+- 验证：本地 8141 实测封禁中普通用户错/对密码与不存在账号均 403 ip_blocked，管理员错密码 401 / 正确密码 200；解封后普通用户 401/200 正常；风控日志符合预期；测试 DB 已清理，服务已停。
+- 文档：danger_bug.md（DB-01 已修复 + 修复记录）、api/README.md、demo/demo-user.md、jjwd/rh.md、jjwd/jq.md、CHANGELOG.md、agent/out.md、agent/workbuddy.md。未提交。
