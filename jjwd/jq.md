@@ -132,7 +132,7 @@
         "navBreakpoint": "number，默认 768",
         "scrollCollapseThreshold": "number，默认 80（向下滚动收起）",
         "scrollRevealThreshold": "number，默认 40（向上回滚滑出）",
-        "version": "string，默认 0.1.0"
+        "version": "string，当前 0.2.0（需与根目录 VERSION 一致）"
       }
     },
     {

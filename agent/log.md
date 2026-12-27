@@ -123,3 +123,24 @@
 - 文档同步：`jjwd/jq.md`（修正 auth.js / uc.js / console 等旧「演示登录 / 静态示例」描述，新增 ooi.md 条目与 todo/known_gaps）、`jjwd/rh.md`、`README.md`、`CHANGELOG.md`（2026-12-26 增量）、`agent/plan.md`（状态更新）。
 - 验证：`node --check` 三个 JS 文件通过；Node VM 单测 19/19（homeFor、redirectTarget 白名单/循环防护、logout 成功/失败/401、handleUnauthorized、login 缓存）；PHP 8.4 内置服务器 8137 端到端冒烟（register→me→profile→password→logout→me 401 及页面 200 `/` `/login/` `/register/` `/uc/` `/console/` `/ooi.md`）通过；浏览器实测测试账号登录后按 redirect 进入 `/uc/?view=profile&tab=detail` 显示真实资料、登录页注册链保留 `?redirect=`、已登录访问 `/login/?redirect=%2Fhot%2F` 跳 `/hot/`、普通用户访问 `/console/` 被送回 `/uc/`、提权后 `/console/` 总览显示「– / 待用户统计接口 / 待评论接口」。
 - 清理：停止 8137 测试服务端（`run.py` 菜单 5），删除测试生成的 `api/storage/users.sqlite` 与 `.workbuddy/qa_cookie.txt`；`api/storage` 恢复仅 `.gitkeep`/`.htaccess`，无残留服务端。临时测试脚本 `.workbuddy/qa_auth_test.js` 保留在已忽略目录。未改动 `api/**`、`data/*.json`、主题/无障碍模块。
+## [2026-12-27 19:25] [WorkBuddy] 0.2.0 全量代码与提交深度审视（更新 agent/ 进度档案）
+
+- 基线：`main` `2b28279`（工作区干净、与远端同步；`VERSION`/`config.js` = 0.2.0）。新增提交：`ac65db5`（用户管理后端 + `/console` 接入）、`6e6298b`（SMTP/邮箱验证码/2FA/登录设备/风控/后台设置 + 前端同步）、`2b28279`（邮件模板样式）。
+- 静态检查全部通过：`php -l` 35/35；`node --check` 8/8；`data/*.json`、`jjwd/jq.md` JSON 块解析通过；`uc.js`（58）/`console.js`（108）/登录注册内联/`hotgames.js` 的 DOM id 引用无缺失；`style.css`（82）/`uc.css`（29）/`console.css`（37）CSS 变量全部有定义；无 `innerHTML` 拼接、无 `eval`；无 PHP 8 专属语法（`array_is_list` 仅 function_exists 兜底）。
+- 审视发现（按优先级，详见 `agent/out.md` 第三节，均未改动代码）：① 登录 IP 封禁检查位于密码校验之后（被封 IP 可区分 401/403 探测密码）；② 2FA 启用/切换/关闭无二次确认且 `setup_totp` 确认前即写 `totp_secret`、取消不清理；③ OIDC 回调直接建会话未过 2FA；④ 邮件模板引用 `www.galgame.city` 与 CNAME 不符且 `gc_base_url()` 依赖 Host 头（`site.base_url` 为空时）；⑤ TOTP ±30s 窗口可重放；⑥ 单设备 Cookie 多账号切换互相覆盖信任；⑦ 后缀白名单清空即放开全部；⑧ `api/storage`（settings.toml/users.sqlite）Nginx / `php -S` 防护注意；⑨ 角色/状态变更无风控审计、最后管理员检查非事务；⑩ 前端 `setUser` 未缓存 2FA 字段、2FA 过期后仍停验证码面板、取消 TOTP 残留密钥；⑪ `jjwd/rh.md` 第 204–206、231、234 行仍残留 0.1.0 占位/未接入描述（与第十五节矛盾），`demo/demo-user.md` 未体现 0.2.0 策略。
+- 进度档案更新：新建 `agent/out.md`（0.2.0 进度快照 + 深度审视结论）；重写 `agent/workbuddy.md` 至 0.2.0 状态；`agent/plan.md` 顶部新增「0 2026-12-27 进展更新」；本日志仅追加。`agent/review.md`、`agent/trae.md` 由 Trae 维护未改。
+- 未改动业务代码、未启动服务端；0.2.0 端到端实测（SMTP/2FA/设备/风控）与上述安全修复待用户确认后执行。
+
+## [2026-12-27 20:05] [WorkBuddy] 以代码为准复核现状并列出文档偏差
+
+- 复核方式：从代码取证（`api/` 35 个 PHP 文件、`auth.js`/`uc.js`/`console.js` 实际接口调用、页面 HTML），不依赖文档描述。
+- 代码事实：认证域与管理员域前后端已全部接通（`auth.js` 25 个方法对应接口文件均存在；`console.js` 7 个 admin 接口均存在）；仍为演示/占位：`console.js` 游戏/热门 `localStorage['console-draft']`、`uc.js` `MSG_DATA=[]`、通知配置空态、`/hot` `/about` `/bbc` 建设中、6 个页面 `nav-search` 空壳、主题三处重复；身份认证与登录设备已接真实接口（`uc.js` 440–665 行）。
+- 文档偏差（以代码为准）：`jjwd/rh.md` 第 206、231、234 行过时（第 206/234 行与代码及同文件第十五节矛盾；第 231 行「邮件验证码服务尚未接入」应改为仅缺改绑接口）；`demo/demo-user.md` 未体现 0.2.0 的 2FA/风控/SMTP/登录设备；`ooi.md`、`README.md`、`agent/` 档案与代码一致。
+- 未改动业务代码与业务文档；`agent/out.md` 末尾追加复核记录；建议修正 `jjwd/rh.md` 与 `demo/demo-user.md`（待用户确认）。
+
+## [2026-12-27 20:10] [WorkBuddy] 全部跟进：过时文档同步至 0.2.0（以代码为准）
+
+- `jjwd/rh.md`：修正 `/uc` 标签页与修改邮箱的过时描述（身份认证、登录设备已接真实接口；改绑邮箱仅缺接口），更新 TODO、边界与注意、目录树、版本号 0.1.0→0.2.0。
+- `demo/demo-user.md`：重写至 0.2.0（后缀白名单 / 邮箱验证码 / 2FA / 登录设备 / SMTP / 风控 / 管理后台 / 全量 Auth API / 真实与演示边界 / 测试路径 / 备份清理 / 安全边界与待加固项）。
+- `jjwd/jq.md`：config.version 字段说明更新为当前 0.2.0；`ooi.md` 追加变更记录（能力清单与代码一致未改）。
+- 未改动业务代码。
