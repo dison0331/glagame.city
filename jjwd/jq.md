@@ -88,7 +88,9 @@
     "assets/js/config.js": "站点配置（唯一配置入口）",
     "assets/js/menu.js": "自适应菜单模块 window.NavMenu",
     "assets/js/hotgames.js": "热门游戏模块 window.HotGames",
-    "assets/js/game-list.js": "全部游戏列表页模块 window.GameList（读 all.json、搜索 ?q=、卡片弹窗）",
+    "assets/js/game-list.js": "全部游戏列表页模块 window.GameList（经 SiteSearch 搜索、卡片弹窗、A11y 焦点）",
+    "assets/js/site-search.js": "站内搜索适配层 window.SiteSearch（本地 data/all.json；config.searchEndpoint 预留后端搜索）",
+    "assets/js/a11y.js": "无障碍辅助 window.A11y（弹窗首选聚焦 / Tab 焦点循环 / 关闭回焦）",
     "assets/js/theme.js": "主题切换模块（light/dark/system，写 html[data-theme]）",
     "assets/js/main.js": "入口编排（IIFE，DOMContentLoaded 启动）",
     "assets/js/uc.js": "用户后台 /uc 交互（标签页/抽屉/主题/编辑弹窗/表单校验/2FA 设置/登录设备/轻提示）",
@@ -134,6 +136,7 @@
         "heroBackgrounds": "string[]，背景图 URL 列表；空数组 => 用内置渐变",
         "hotDataUrl": "string，默认 data/hot.json",
         "allDataUrl": "string，默认 data/all.json",
+        "searchEndpoint": "string，默认留空（本地搜索 data/all.json）；填后端地址（如 /api/search.php）后改为 GET {endpoint}?q= 后端搜索",
         "navBreakpoint": "number，默认 768",
         "scrollCollapseThreshold": "number，默认 80（向下滚动收起）",
         "scrollRevealThreshold": "number，默认 40（向上回滚滑出）",
@@ -169,15 +172,38 @@
       "path": "assets/js/game-list.js",
       "role": "全部游戏列表页（/hot）渲染、搜索与弹窗",
       "global": "window.GameList",
-      "api": {"init": "function(): void  fetch + 渲染 + 绑定搜索/弹窗事件"},
+      "api": {"init": "function(): void  经 SiteSearch 加载/搜索 + 渲染 + 绑定事件"},
       "behavior": {
-        "fetch": "GET rootUrl(config.allDataUrl)（默认 data/all.json），兼容顶层数组或 {games:[...]}",
-        "render": "为每条生成 .game-card（.game-card-media > img + .game-card-fallback 首字；.game-card-body > 名称 + 作者）；空结果/加载失败显示 .game-empty",
-        "search": "按 name/author/desc 忽略大小写过滤；?q= 回填搜索框与顶部 .nav-search input，输入时 history.replaceState 同步 URL；显示 #allGamesCount 计数",
-        "open": "点击/Enter/Space 打开 #gameModal，填充 img/title/author/desc/link（链接仅允许 http(s):// 或站内 / 路径）",
-        "close": "点击 [data-close] 背景/按钮 或 ESC 关闭；打开时 body 加 .modal-open；关闭后焦点回触发卡片",
+        "data": "本地模式经 SiteSearch.loadAll() 读取 data/all.json；后端模式直接 SiteSearch.search(q)；空结果/加载失败显示 .game-empty",
+        "render": "为每条生成 .game-card（.game-card-media > img + .game-card-fallback 首字；.game-card-body > 名称 + 作者）；#allGamesCount 显示计数",
+        "search": "输入时调用 SiteSearch.search(q, gridData)；?q= 回填搜索框与顶部 .nav-search input，history.replaceState 同步 URL；后端模式 250ms 防抖 + 请求序号防竞态",
+        "open": "点击/Enter/Space 打开 #gameModal，填充 img/title/author/desc/link（链接仅允许 http(s):// 或站内 / 路径）；经 window.A11y.open 聚焦",
+        "close": "点击 [data-close] 背景/按钮 或 ESC 关闭；经 window.A11y.close 隐藏并回焦触发卡片",
         "fallback": "img 加载失败加 .is-broken；fetch 失败提示通过 HTTP 访问"
       }
+    },
+    {
+      "path": "assets/js/site-search.js",
+      "role": "站内搜索适配层",
+      "global": "window.SiteSearch",
+      "api": {
+        "isRemote": "是否启用后端搜索（config.searchEndpoint 非空）",
+        "endpoint": "返回配置的后端搜索地址",
+        "loadAll": "本地模式读取 data/all.json → { items, total, source:'local' }",
+        "search": "search(q, allItems) → Promise<{ items, total, source }>；本地内存过滤 name/author/desc；后端模式 GET {endpoint}?q="
+      },
+      "notes": "config.searchEndpoint 留空=本地搜索；后端接口返回顶层数组或 { ok, items: [...], total? }，字段沿用游戏数据契约"
+    },
+    {
+      "path": "assets/js/a11y.js",
+      "role": "无障碍辅助",
+      "global": "window.A11y",
+      "api": {
+        "focusables": "返回容器内可见可聚焦元素列表",
+        "open": "open(modal, preferredSelector?, returnFocus?)：记录回焦目标、取消 hidden、绑定 Tab 焦点循环、聚焦首选元素",
+        "close": "close(modal)：隐藏弹窗并把焦点还给触发元素"
+      },
+      "notes": "uc.js / console.js / game-list.js 的弹窗接入；未加载时各处保留 show/hidden 兜底"
     },
     {
       "path": "assets/js/main.js",

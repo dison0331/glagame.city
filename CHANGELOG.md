@@ -22,6 +22,8 @@
 
 - **`/hot` 全部游戏列表页**：替换原「建设中」占位；读取 `data/all.json` 渲染卡片网格，支持按名称 / 作者 / 简介搜索并同步 `?q=`、结果计数、空态与加载失败提示；卡片点击 / Enter / Space 打开弹窗（ESC / 遮罩 / × 关闭，关闭后焦点回卡片）；新增 `assets/js/game-list.js`，在 `assets/css/style.css` 补充 `.allgames*` 与 `.btn-ghost` 样式（全部使用已有主题变量）；`/hot` 导航搜索框已接入 `/hot/?q=`。
 - **404 页面**：新增根目录 `404.html`（沿用主站导航 / 主题变量，提供返回首页与浏览全部游戏入口，`noindex`）；配合线上 Nginx 的 `error_page 404 /404.html` 生效；导航搜索框已接入 `/hot/?q=`。
+- **全站导航搜索补齐与后端搜索预留**：`index / about / bbc / login / register` 5 个页面的 `.nav-search` 均改为 `action="/hot/" method="get"` + `name="q"`（全站公共页与 404 统一跳 `/hot/?q=`）；新增 `assets/js/site-search.js`（`window.SiteSearch` 搜索适配层：当前本地搜索 `data/all.json`，`config.searchEndpoint` 填写后自动切换后端 `GET {endpoint}?q=`，兼容顶层数组 / `{ ok, items, total? }`；远程模式 250ms 防抖 + 请求序号防竞态）；`assets/js/game-list.js` 改用该适配层。
+- **无障碍优化**：新增 `assets/js/a11y.js`（`window.A11y`：弹窗首选聚焦、Tab 焦点循环、关闭回焦），接入 `/uc`、`/console`、`/hot` 弹窗；`/uc` 编辑下拉菜单支持 ArrowUp / ArrowDown / Home / End / Esc / Enter / Space 与 `aria-expanded` 管理；`/uc` 侧栏「文章」「收藏和点赞」占位入口改为 `<button type="button">`；`/uc`、`/console` toast 增加 `aria-live="polite"`、`aria-atomic="true"`；`/uc` 与登录 / 注册的错误提示增加 `role="alert"`。
 
 ### 仓库与协作
 

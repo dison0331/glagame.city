@@ -65,9 +65,7 @@
 | 项 | 现状 | 说明 |
 |---|---|---|
 | `/about` 关于页 | 「建设中」占位 | 静态内容，对应 `agent/plan.md` F2 |
-| 全站导航搜索框 | `/hot`、`404.html` 已接 `/hot/?q=`（2026-12-28）；其余 6 个页面（index / about / bbc / login / register）仍为 `onsubmit="return false;"` | 可改为提交跳 `/hot/?q=`，对应 `agent/plan.md` F3 |
 | 主题模块收敛（P2） | `theme.js`、`uc.js`、`console.js` 三处各自实现 `site-theme` | 统一 `window.Theme`，对应 `agent/plan.md` F4 |
-| 无障碍优化（P3） | 编辑下拉无方向键；占位入口使用 `<a href="#">` 等 | 对应 `agent/plan.md` F5 |
 | 前端 2FA 细节（DB-09 剩余） | `auth.js setUser()` 未缓存 2FA 字段；登录页 2FA 过期 / 超限仍停验证码步骤 | 对应 `agent/plan.md` F6 |
 | 后端备案项（非前端） | — | ① bcrypt 仅取前 72 字节（`config.php` 密码 max=257）；② `api/tools/set_role.php` 生产需禁止 Web 访问（见 `agent/review.md` 4.6） |
 
@@ -90,3 +88,4 @@
 - **2026-12-26（安全能力，0.2.0）**：新增 TOML 运行期配置（`settings.toml`）、邮箱后缀白名单、SMTP 与邮箱验证码、验证码按 IP 频控及超限自动临时封禁、风控面板与日志、2FA（TOTP / 邮箱验证码）、登录设备与会话撤销、管理员新增用户与 SMTP 测试；同步更新 `VERSION`、`assets/js/config.js`、`CHANGELOG.md`、`api/README.md`、`README.md`、`api/sql/schema.*.sql`、`jjwd/rh.md`、`jjwd/jq.md`。`ooi.md` 中「身份认证（2FA）」「登录设备」「站点安全设置」「风控」「管理员新增用户」已标记完成；仍保留改绑邮箱、消息、通知配置、OIDC 绑定、头像/背景、评论与游戏持久化等未实现项。
 - **2026-12-27**：以代码为准复核后同步过时文档 —— `jjwd/rh.md` 修正 `/uc` 标签页（身份认证 / 登录设备已接真实接口、通知配置仍空态）、修改邮箱描述（改绑接口未提供，而非邮件验证码服务未接入）、TODO 章节、版本号 0.2.0、目录树；`demo/demo-user.md` 升级至 0.2.0 策略（邮箱后缀白名单 / 邮箱验证码 / 2FA / 登录设备 / 风控 / SMTP / 管理后台）。本文件能力清单与代码一致，未改条目。
 - **2026-12-28**：`/hot` 全部游戏列表页（读取 `data/all.json`、`?q=` 搜索、弹窗）与 `404.html` 已完成，移出本清单待办；导航搜索框仅 `/hot`、`404.html` 已接线，其余 6 页待办；纯前端待办编号对齐 `agent/plan.md`（F2-F6）。
+- **2026-12-28（续）**：全站导航搜索补齐（`index / about / bbc / login / register` 均接 `/hot/?q=`）并新增 `assets/js/site-search.js` 适配层（`config.searchEndpoint` 预留后端搜索）；无障碍优化完成（`assets/js/a11y.js`、`/uc` 下拉键盘导航、占位入口改 `<button>`、toast `aria-live`、错误 `role="alert"`）。本清单移除「全站导航搜索」「无障碍优化」两项。

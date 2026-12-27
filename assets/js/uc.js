@@ -79,9 +79,11 @@
       el = document.createElement('div');
       el.id = 'ucToast';
       el.className = 'uc-toast';
-      el.setAttribute('role', 'status');
       document.body.appendChild(el);
     }
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.setAttribute('aria-atomic', 'true');
     el.textContent = msg;
     el.classList.add('is-show');
     clearTimeout(toastTimer);
@@ -889,16 +891,21 @@
     resetEyeButtons($('#ucPasswordModal'));
   }
 
-  function openModal(name) {
+  function openModal(name, returnFocus) {
     var el = document.getElementById(MODAL_IDS[name]);
     if (!el) return;
+    var trigger = returnFocus || document.activeElement;
     closeEditMenu();
     if (name === 'profile') syncProfileModal();
     if (name === 'password') resetPasswordModal();
-    el.hidden = false;
     document.body.classList.add('modal-open');
-    var f = $(MODAL_FOCUS[name] || '');
-    if (f) f.focus();
+    if (window.A11y) {
+      window.A11y.open(el, MODAL_FOCUS[name] || '', trigger);
+    } else {
+      el.hidden = false;
+      var f = $(MODAL_FOCUS[name] || '');
+      if (f) f.focus();
+    }
   }
 
   function resetCodeBtn() {
@@ -912,35 +919,96 @@
 
   function closeModal(el) {
     if (!el) return;
-    el.hidden = true;
+    if (window.A11y) window.A11y.close(el);
+    else el.hidden = true;
     if (el.id === 'ucEmailModal') resetCodeBtn();
     if (!topModal()) document.body.classList.remove('modal-open');
   }
 
   /* ---------- 编辑下拉菜单 ---------- */
-  function closeEditMenu() {
+  function editMenuItems() {
+    var menu = $('#ucEditMenu');
+    return menu ? Array.prototype.slice.call(menu.querySelectorAll('.uc-edit-menu-item')) : [];
+  }
+
+  function openEditMenu(focusIndex) {
+    var btn = $('#ucEditBtn'), menu = $('#ucEditMenu');
+    if (!menu) return;
+    menu.hidden = false;
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+    if (typeof focusIndex === 'number') {
+      var items = editMenuItems();
+      if (items.length) {
+        if (focusIndex < 0) focusIndex = items.length - 1;
+        focusIndex = Math.max(0, Math.min(focusIndex, items.length - 1));
+        items[focusIndex].focus();
+      }
+    }
+  }
+
+  function closeEditMenu(restoreFocus) {
     var btn = $('#ucEditBtn'), menu = $('#ucEditMenu');
     if (menu) menu.hidden = true;
-    if (btn) btn.setAttribute('aria-expanded', 'false');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) btn.focus();
+    }
   }
 
   function initEditMenu() {
     var wrap = $('#ucEditWrap'), btn = $('#ucEditBtn'), menu = $('#ucEditMenu');
     if (!wrap || !btn || !menu) return;
 
-    btn.addEventListener('click', function () {
-      var open = !menu.hidden;
-      menu.hidden = open;
-      btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+    btn.addEventListener('click', function (e) {
+      if (menu.hidden) {
+        // 键盘触发的 click（Enter / Space）detail 为 0，展开后聚焦第一项
+        openEditMenu(e.detail === 0 ? 0 : undefined);
+      } else {
+        closeEditMenu();
+      }
+    });
+
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        openEditMenu(0);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        openEditMenu(-1);
+      }
+    });
+
+    menu.addEventListener('keydown', function (e) {
+      var items = editMenuItems();
+      var idx = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (items.length) items[(idx + 1) % items.length].focus();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (items.length) items[(idx - 1 + items.length) % items.length].focus();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        if (items.length) items[0].focus();
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        if (items.length) items[items.length - 1].focus();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeEditMenu(true);
+      } else if (e.key === 'Tab') {
+        closeEditMenu();
+      }
     });
 
     document.addEventListener('click', function (e) {
       if (!menu.hidden && !wrap.contains(e.target)) closeEditMenu();
     });
 
-    $all('[data-open-modal]').forEach(function (item) {
+    $all('[data-open-modal]', menu).forEach(function (item) {
       item.addEventListener('click', function () {
-        openModal(item.getAttribute('data-open-modal'));
+        openModal(item.getAttribute('data-open-modal'), btn);
       });
     });
   }
@@ -952,7 +1020,7 @@
         var m = topModal();
         if (m) { closeModal(m); return; }
         var menu = $('#ucEditMenu');
-        if (menu && !menu.hidden) { closeEditMenu(); return; }
+        if (menu && !menu.hidden) { closeEditMenu(true); return; }
         closeDrawer();
         return;
       }

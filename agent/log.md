@@ -250,3 +250,10 @@
 - 修复：`/hot/` 下 config 相对路径 `data/all.json` 需 `rootUrl()` 转根路径（实测避免了 `/hot/data/all.json` 404）。
 - 实测：`php -S 127.0.0.1:8152` + 浏览器验证渲染 10 卡、搜索 `?q=` 同步、弹窗/ESC、空态、亮/暗主题、404 页面；服务已停止。
 - 文档：`README.md`、`CHANGELOG.md`（Unreleased 前端）、`ooi.md`、`jjwd/rh.md`、`jjwd/jq.md`（JSON 校验通过）、`agent/plan.md`（F1/F7 完成，F3 仅 /hot 与 404 已接）；未改动其余 6 页导航搜索。
+
+## [2026-12-28 01:00] [WorkBuddy] 全站导航搜索补齐并预留后端搜索；完成无障碍优化
+
+- 搜索：`index/about/bbc/login/register` 导航搜索框统一 `action="/hot/" method="get"` + `name="q"`（全站无 `onsubmit=false` 残留）；新增 `assets/js/site-search.js`（本地 data/all.json ↔ config.searchEndpoint 后端 `GET ?q=` 适配，数组或 `{ok,items,total?}`）；`game-list.js` 改用适配层，后端模式 250ms 防抖 + 序号防竞态；`config.js` 增 `searchEndpoint: ''`。
+- 无障碍：新增 `assets/js/a11y.js`（弹窗首选聚焦 / Tab 焦点循环 / 关闭回焦，接入 uc/console/hot 弹窗）；`/uc` 编辑下拉键盘导航（↑↓ Home End Esc Enter Space）；占位入口改 `<button>`；toast 加 `aria-live` / `aria-atomic`；uc/登录/注册错误提示加 `role="alert"`。
+- 验证：全部 JS `node --check` 通过；jq.md JSON 通过；浏览器实测 `/hot/?q=雨季` 过滤、`/uc` 菜单键盘聚焦、弹窗焦点与 Esc 回焦「编辑」按钮；SiteSearch 远程/本地模式 Node VM 验证；临时测试库与服务已清理/停止。
+- 文档：`README.md`、`CHANGELOG.md`、`ooi.md`、`jjwd/rh.md`、`jjwd/jq.md`、`agent/plan.md`、`agent/out.md`、`agent/log.md`。

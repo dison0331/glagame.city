@@ -35,14 +35,14 @@
 
         <p class="uc-nav-label">内容</p>
 
-        <a class="uc-nav-item" href="#" data-placeholder="文章">
+        <button class="uc-nav-item" type="button" data-placeholder="文章">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
           <span>文章</span>
-        </a>
-        <a class="uc-nav-item" href="#" data-placeholder="收藏和点赞">
+        </button>
+        <button class="uc-nav-item" type="button" data-placeholder="收藏和点赞">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>
           <span>收藏和点赞</span>
-        </a>
+        </button>
       </nav>
 
       <div class="uc-side-foot">
@@ -251,7 +251,7 @@
               <div class="uc-2fa-disable-wrap" id="uc2faDisableWrap" hidden>
                 <button class="uc-btn uc-btn-ghost uc-btn-danger" id="uc2faDisableBtn" type="button">关闭二级验证</button>
               </div>
-              <p class="field-error" id="uc2faMsg" hidden></p>
+              <p class="field-error" id="uc2faMsg" role="alert" hidden></p>
             </div>
           </div>
         </section>
@@ -340,7 +340,7 @@
                 <label class="field-label" for="ucDesc">描述</label>
                 <textarea class="field-input" id="ucDesc" name="desc" maxlength="2048" placeholder="介绍一下自己…"></textarea>
               </div>
-              <p class="field-error" id="ucProfileMsg" hidden></p>
+              <p class="field-error" id="ucProfileMsg" role="alert" hidden></p>
             </div>
           </div>
         </div>
@@ -392,7 +392,7 @@
               </button>
             </div>
           </div>
-          <p class="field-error" id="ucPwdMsg" hidden></p>
+          <p class="field-error" id="ucPwdMsg" role="alert" hidden></p>
         </div>
         <div class="uc-modal-foot">
           <button class="uc-btn uc-btn-primary" type="submit">提交 <span class="uc-btn-hint">(Ctrl + ↵)</span></button>
@@ -434,7 +434,7 @@
             </div>
             <p class="uc-field-hint">当前账号的登录密码</p>
           </div>
-          <p class="field-error" id="ucEmailMsg" hidden></p>
+          <p class="field-error" id="ucEmailMsg" role="alert" hidden></p>
         </div>
         <div class="uc-modal-foot">
           <button class="uc-btn uc-btn-primary" type="submit">验证</button>
@@ -445,6 +445,7 @@
   </div>
 
   <script src="/assets/js/config.js" defer></script>
+  <script src="/assets/js/a11y.js" defer></script>
   <script src="/assets/js/uc.js" defer></script>
 </body>
 </html>

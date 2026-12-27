@@ -91,9 +91,11 @@
     if (!node) {
       node = el('div', 'console-toast');
       node.id = 'consoleToast';
-      node.setAttribute('role', 'status');
       document.body.appendChild(node);
     }
+    node.setAttribute('role', 'status');
+    node.setAttribute('aria-live', 'polite');
+    node.setAttribute('aria-atomic', 'true');
     node.textContent = msg;
     node.classList.add('is-show');
     clearTimeout(toastTimer);
@@ -464,16 +466,24 @@
   function anyModalOpen() {
     return !!document.querySelector('.console-modal:not([hidden])');
   }
+  var MODAL_FOCUS = {
+    gameModal: '#gameName',
+    userModal: '#userCreateUsername',
+    confirmModal: '#confirmOk',
+    exportModal: '#exportAll'
+  };
   function openModalEl(modal) {
     if (!modal) return;
-    modal.hidden = false;
+    if (window.A11y) window.A11y.open(modal, MODAL_FOCUS[modal.id] || '');
+    else modal.hidden = false;
     document.body.classList.add('modal-open');
   }
   var confirmCb = null;
   function closeModalEl(modal) {
     if (!modal) return;
-    modal.hidden = true;
     if (modal.id === 'confirmModal') confirmCb = null;
+    if (window.A11y) window.A11y.close(modal);
+    else modal.hidden = true;
     if (!anyModalOpen()) document.body.classList.remove('modal-open');
   }
 

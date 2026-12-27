@@ -1,18 +1,19 @@
 /**
  * 全部游戏列表（/hot 页面专用）
- * - 读取 data/all.json（字段：name / img / author / desc / link）
- * - 搜索：名称 / 作者 / 简介，支持 ?q= 回填与 URL 同步
- * - 卡片点击 / Enter / Space 放大弹窗；ESC / 遮罩 / × 关闭
+ * - 数据加载与搜索由 window.SiteSearch 提供：
+ *   当前为本地搜索（data/all.json）；config.searchEndpoint 配置后自动切后端搜索
+ * - 搜索：名称 / 作者 / 简介，?q= 回填与 URL 同步
+ * - 卡片点击 / Enter / Space 放大弹窗；ESC / 遮罩 / × 关闭；焦点由 window.A11y 管理
  */
 window.GameList = (function () {
   'use strict';
 
   var PLACEHOLDER = '/assets/img/placeholder.svg';
-  var DEFAULT_URL = 'data/all.json';
   var grid, modal, searchInput, countEl;
   var gridData = [];
   var renderedList = [];
-  var lastFocus = null;
+  var searchSeq = 0;
+  var inputTimer = null;
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -67,7 +68,6 @@ window.GameList = (function () {
 
   function openModal(game, trigger) {
     if (!modal || !game) return;
-    lastFocus = trigger || document.activeElement;
 
     var imgEl = document.getElementById('modalImg');
     if (imgEl) {
@@ -98,20 +98,23 @@ window.GameList = (function () {
       }
     }
 
-    modal.hidden = false;
     modal.setAttribute('aria-hidden', 'false');
+    if (window.A11y) {
+      window.A11y.open(modal, '.modal-close', trigger || document.activeElement);
+    } else {
+      modal.hidden = false;
+      var closeBtn = modal.querySelector('.modal-close');
+      if (closeBtn) closeBtn.focus();
+    }
     document.body.classList.add('modal-open');
-    var closeBtn = modal.querySelector('.modal-close');
-    if (closeBtn) closeBtn.focus();
   }
 
   function closeModal() {
     if (!modal || modal.hidden) return;
-    modal.hidden = true;
     modal.setAttribute('aria-hidden', 'true');
+    if (window.A11y) window.A11y.close(modal);
+    else modal.hidden = true;
     document.body.classList.remove('modal-open');
-    if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
-    lastFocus = null;
   }
 
   function readQuery() {
@@ -131,14 +134,23 @@ window.GameList = (function () {
     } catch (e) { /* 忽略 */ }
   }
 
-  function render(list, query) {
+  function showError(message) {
+    grid.textContent = '';
+    renderedList = [];
+    if (countEl) countEl.textContent = '';
+    grid.appendChild(el('p', 'game-empty', message));
+  }
+
+  function render(list, query, total) {
     grid.textContent = '';
     renderedList = list;
 
     if (countEl) {
-      countEl.textContent = query
-        ? '找到 ' + list.length + ' 款匹配「' + query + '」的游戏'
-        : '共 ' + list.length + ' 款游戏';
+      if (query) {
+        countEl.textContent = '找到 ' + list.length + ' 款匹配「' + query + '」的游戏';
+      } else {
+        countEl.textContent = '共 ' + (typeof total === 'number' ? total : list.length) + ' 款游戏';
+      }
     }
 
     if (!list.length) {
@@ -150,15 +162,21 @@ window.GameList = (function () {
     list.forEach(function (g, i) { grid.appendChild(createCard(g, i)); });
   }
 
-  function filterAndRender(query) {
+  function runSearch(query) {
     var q = (query || '').trim();
-    var lower = q.toLowerCase();
-    var list = !lower ? gridData : gridData.filter(function (g) {
-      var hay = [g.name || '', g.author || '', g.desc || ''].join('\n').toLowerCase();
-      return hay.indexOf(lower) !== -1;
+    if (!window.SiteSearch) {
+      showError('搜索模块未加载，请刷新页面重试。');
+      return;
+    }
+    var seq = ++searchSeq;
+    window.SiteSearch.search(q, gridData).then(function (res) {
+      if (seq !== searchSeq) return; // 丢弃过期的异步结果（后端搜索时防抖/竞态）
+      render(res.items || [], q, res.total);
+      syncUrl(q);
+    }).catch(function (err) {
+      if (seq !== searchSeq) return;
+      showError('搜索失败：' + (err && err.message ? err.message : '请稍后重试') + '（请通过 HTTP 服务器访问）');
     });
-    render(list, q);
-    syncUrl(q);
   }
 
   function bindEvents() {
@@ -179,7 +197,13 @@ window.GameList = (function () {
 
     if (searchInput) {
       searchInput.addEventListener('input', function () {
-        filterAndRender(searchInput.value);
+        var val = searchInput.value;
+        if (window.SiteSearch && window.SiteSearch.isRemote()) {
+          clearTimeout(inputTimer);
+          inputTimer = setTimeout(function () { runSearch(val); }, 250);
+        } else {
+          runSearch(val);
+        }
       });
     }
 
@@ -207,22 +231,24 @@ window.GameList = (function () {
     var navInput = document.querySelector('.nav-search input');
     if (navInput && initialQ) navInput.value = initialQ;
 
-    var url = (window.SITE_CONFIG && window.SITE_CONFIG.allDataUrl) || DEFAULT_URL;
-    fetch(rootUrl(url), { cache: 'no-cache' })
-      .then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
-      })
-      .then(function (data) {
-        gridData = Array.isArray(data) ? data : (data.games || []);
-        filterAndRender(initialQ);
-      })
-      .catch(function (err) {
-        grid.textContent = '';
-        if (countEl) countEl.textContent = '';
-        grid.appendChild(el('p', 'game-empty',
-          '加载游戏列表失败：' + err.message + '（请通过 HTTP 服务器访问，勿直接双击打开 HTML 文件）'));
-      });
+    if (!window.SiteSearch) {
+      showError('搜索模块未加载，请刷新页面重试。');
+      return;
+    }
+
+    // 后端搜索模式：无需加载全量数据，直接按关键词查询
+    if (window.SiteSearch.isRemote()) {
+      runSearch(initialQ);
+      return;
+    }
+
+    // 本地搜索模式：一次加载 data/all.json，后续输入在内存中过滤
+    window.SiteSearch.loadAll().then(function (data) {
+      gridData = data.items || [];
+      runSearch(initialQ);
+    }).catch(function (err) {
+      showError('加载游戏列表失败：' + err.message + '（请通过 HTTP 服务器访问，勿直接双击打开 HTML 文件）');
+    });
   }
 
   return { init: init };

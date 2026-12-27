@@ -46,6 +46,8 @@
 │   │   ├── menu.js         # 自适应菜单 + 滚动收起/滑出
 │   │   ├── hotgames.js     # 热门游戏渲染 + 卡片放大
 │   │   ├── game-list.js    # 全部游戏列表（/hot）：读 all.json、搜索 ?q=、卡片弹窗
+│   │   ├── site-search.js  # 站内搜索适配层（本地 data/all.json；config.searchEndpoint 预留切换后端搜索）
+│   │   ├── a11y.js         # 无障碍辅助（弹窗焦点管理 / Tab 焦点循环 / 关闭回焦）
 │   │   ├── auth.js         # 登录态（服务端会话 + 缓存）与页面守卫（Auth.requireLogin / login / register / logout）
 │   │   ├── theme.js        # 主题切换（亮/暗/系统）
 │   │   ├── main.js         # 入口：注入站点信息、背景轮换、初始化模块

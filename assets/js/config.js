@@ -17,6 +17,11 @@ window.SITE_CONFIG = {
   hotDataUrl: 'data/hot.json',
   allDataUrl: 'data/all.json',
 
+  // 站内搜索：留空（默认）使用本地搜索 data/all.json；
+  // 后端搜索就绪后填写接口地址（如 '/api/search.php'），
+  // 将请求 GET {searchEndpoint}?q=关键词，返回数组或 { ok, items: [...], total? }。
+  searchEndpoint: '',
+
   // 自适应断点（与 CSS 保持一致）
   navBreakpoint: 768,
 
