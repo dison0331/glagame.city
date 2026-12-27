@@ -17,9 +17,9 @@
 | DB-03 | OIDC 回调登录绕过 2FA | 中 | `api/oidc/callback.php:58-60` | 暂不处理（延期，2026-12-27） |
 | DB-04 | 邮件模板域名与 CNAME 不符 + 站点地址依赖 Host 头 | 中 | `docs/mail rev.html`、`api/config.php`、`api/lib/bootstrap.php:68-77` | 已修复（fix/security-bugs，2026-12-27；生产需配置 `site.base_url`） |
 | DB-05 | TOTP 校验无防重放 | 低-中 | `api/lib/totp.php`、`api/lib/auth.php`、`api/auth/two_factor.php`、`api/auth/two_factor_login.php`、`api/lib/db.php` | 已修复（fix/security-bugs，2026-12-27） |
-| DB-06 | 全站单一设备 Cookie 导致多账号信任串扰 | 低 | `api/lib/device.php:15-24,122-171` | 未修复 |
-| DB-07 | 邮箱后缀白名单清空即放开全部后缀 | 低 | `api/lib/settings.php:190-208` | 未修复 |
-| DB-08 | 管理员角色/状态变更无审计、最后管理员检查非事务 | 低 | `api/lib/admin.php:155-167` | 未修复 |
+| DB-06 | 全站单一设备 Cookie 导致多账号信任串扰 | 低 | `api/lib/device.php` | 已修复（fix/security-bugs，2026-12-27） |
+| DB-07 | 邮箱后缀白名单清空即放开全部后缀 | 低 | `api/lib/settings.php`、`api/lib/admin.php`、`assets/js/console.js` | 已修复（fix/security-bugs，2026-12-27；空列表拒绝，`*` 表示全开放） |
+| DB-08 | 管理员角色/状态变更无审计、最后管理员检查非事务 | 低 | `api/lib/admin.php` | 已修复（fix/security-bugs，2026-12-27） |
 | DB-09 | 前端 2FA 状态处理细节缺陷 | 低 | `assets/js/auth.js`、`assets/js/uc.js` | 部分修复（仅第 3 点随 DB-02 修复：取消 TOTP 通知后端清理；登录页过期/超限提示与 setUser 字段未改） |
 | DB-10 | `api/storage` 敏感文件在 `php -S`/Nginx 下的暴露风险 | 低 | `api/storage/` | 未修复（运维加固） |
 
@@ -159,3 +159,40 @@
   - 重放已用时间步 / 更早时间步验证码 → 400 `code_replayed`；风控日志记录 `two_factor_failed | method=totp;reason=replayed;attempts=N`。
   - `disable` 后 `two_factor_method=none`、`totp_secret=NULL`、`totp_last_step=NULL`。
   - 测试服务已停止、测试数据库与临时文件已清理。
+
+### DB-06 已修复
+
+- `api/lib/device.php`：设备 Cookie `gc_device` 由单个 token 改为按用户隔离的映射：
+  - 新格式 `v2.<base64url(JSON {userId: token})>`，写入时仅替换当前用户的 token，保留同浏览器其他账号的设备映射；单 Cookie 最多保留 10 个用户（超出丢弃最早条目）。
+  - 旧版单个 64 位 token Cookie 自动兼容：按 `login_devices.device_hash` 查归属用户转成映射，首次命中后升级为 v2 格式（旧设备信任不失效）。
+  - 移除当前设备（`gc_device_remove`）只移除当前账号在映射中的 token，其他账号保留；映射为空时才清除 Cookie。
+- 回归验证（本地 PHP 8.4.29 内置服务器 8145 + curl，同一 Cookie jar 切换账号）：
+  - 账号 A 启用 TOTP 并确认（当前设备标记受信任）→ 同浏览器登录账号 B → Cookie 解出映射同时包含 A/B 两个用户（`keys=[4,5]`）→ 再登录 A 直接成功（不触发 2FA），A 的受信任设备记录保留。
+  - 旧版单 token Cookie 登录 A：识别为受信任设备（200），响应 `Set-Cookie` 升级为 `gc_device=v2...`。
+  - A 移除当前设备后：Cookie 映射仅剩 B（`[5]`），A 设备记录删除、B 设备记录保留。
+  - 测试数据库与临时 Cookie 文件已清理。
+
+### DB-07 已修复
+
+- `api/lib/settings.php`：
+  - `gc_normalize_suffix_list()` 支持 `*`（表示放开全部邮箱后缀，独占白名单）；`gc_email_suffix_allowed()` 在列表为空时改为**默认拒绝**（兜底不再放开全部），`*` 时返回允许。
+- `api/lib/admin.php`：保存设置时若规范化后的白名单为空，返回 400 `validation_error`「邮箱后缀白名单不能为空；如需放开全部邮箱后缀请填写 *」。
+- 前端 `assets/js/console.js` + `console/index.html`：空列表提示「至少添加一个；开放全部请填 *」；支持添加 `*`（显示 `*（全部开放）`）；不允许移除最后一项；当前为 `*` 时添加具体后缀会替换为受限白名单。
+- 回归验证（本地 8145）：
+  - 保存 `[]` → 400 且提示填写 `*`；默认白名单下 `example.org` 注册被拒（`email_suffix_not_allowed`）。
+  - 保存 `["*"]` → 200；`public-config` 返回 `["*"]`；`example.org` 注册成功。
+  - 保存 `["qq.com","*"]` 被规范化为 `["*"]`；保存 `["qq.com","gmail.com"]` 后 `example.org` 被拒、`qq.com` 注册成功。
+  - 测试 `settings.toml` 已清理（恢复默认配置）。
+
+### DB-08 已修复
+
+- `api/lib/admin.php`：
+  - 新增事务辅助 `gc_admin_tx_begin/commit/rollback`：SQLite 使用 `BEGIN IMMEDIATE` 先占全局写锁；MySQL 使用 `beginTransaction()` 并按固定顺序 `SELECT ... FOR UPDATE`（先全部可用管理员行按 id 排序，再目标行），防止并发互相降级绕过“至少保留一个可用管理员”约束及死锁。
+  - `gc_admin_update_user()` 的目标读取、防自降自禁、最后管理员计数与 `UPDATE` 全部在事务内完成；失败先回滚再返回错误。
+  - 提交后若角色或状态发生变化写风控/审计日志：事件 `admin_user_updated`，detail 含 `by=<actorId>;target_id=...;username=...;role=old->new;status=old->new`，`user_id` 记目标用户。
+- 回归验证（本地 8145 + 管理员会话）：
+  - 提升普通用户为 `super_admin` → 200，日志 `admin_user_updated | by=1;target_id=3;username=qa_user_c;role=user->super_admin`。
+  - 禁用该用户 → 200，日志增加 `status=active->disabled`。
+  - 自降 → 400 `self_demote`；自禁 → 400 `self_disable`。
+  - 禁用另一管理员后仅剩一个可用管理员，CLI 以假想其他 actor 降级该管理员 → `{"ok":false,"code":"last_admin","message":"系统至少需要保留一个可用的管理员账号"}`，数据库角色未被修改。
+  - 测试数据库与临时文件已清理。

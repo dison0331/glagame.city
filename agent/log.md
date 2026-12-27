@@ -203,3 +203,11 @@
 - DB-05：`totp.php` 新增 `gc_totp_verify_step()`；`auth.php` 新增 `gc_totp_consume_step()` 原子更新 `gc_users.totp_last_step`（`clearSecret` 时重置）；`two_factor_login.php` 登录 TOTP 重放返回 400 `code_replayed` 并记 `two_factor_failed(reason=replayed)`；`two_factor.php` confirm_totp 同样消耗时间步；`db.php` 与 SQL schema 增加 `totp_last_step` 并自动迁移旧表。
 - 验证：本地 8143 以旧版表触发自动迁移；confirm 后记录时间步；同码/更早步重放 400 code_replayed；下一时间步 200 且 last_step 递增；disable 重置字段；测试 DB 与临时文件已清理、服务已停。
 - 文档：danger_bug.md、api/README.md、demo/demo-user.md、jjwd/rh.md、jjwd/jq.md、CHANGELOG.md、agent/out.md、agent/workbuddy.md。未提交。
+
+## [2026-12-27 21:56] [WorkBuddy] fix/security-bugs：修复 DB-06 / DB-07 / DB-08 并通过本地回归
+
+- DB-06：`api/lib/device.php` 设备 Cookie 改多用户映射 v2（最多 10 账号，兼容旧版单 token 自动升级）；移除当前设备仅移除当前账号 token。
+- DB-07：`settings.php` 支持 `*` 全开放且空列表默认拒绝；`admin.php` 保存空白名单 400 提示填 `*`；console 设置页支持 `*`、禁止空列表并处理与具体后缀切换。
+- DB-08：`admin.php` 管理员变更改为 SQLite BEGIN IMMEDIATE / MySQL FOR UPDATE 事务，新增审计日志 admin_user_updated。
+- 验证：本地 8145 全流程通过（Cookie 映射 [4,5]、旧 Cookie 升级、移除仅删当前账号、A 切 B 后仍免 2FA；白名单空拒绝/* 全开放/规范化/限制生效；角色状态变更审计/自降自禁/最后管理员 last_admin）；测试 DB/settings.toml/临时文件清理完毕，服务停止。
+- 文档：danger_bug.md、api/README.md、demo/demo-user.md、jjwd/rh.md、jjwd/jq.md、CHANGELOG.md、agent/out.md、agent/workbuddy.md。未提交。

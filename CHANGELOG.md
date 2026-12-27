@@ -11,6 +11,9 @@
 - **DB-02**：2FA 启用 / 切换 / 关闭前校验当前登录密码（`api/auth/two_factor.php`；缺失 `password_required`、错误 `invalid_password`，失败写风控日志 `two_factor_reauth_failed`）；`setup_totp` 待确认密钥改存会话（10 分钟）不再提前落库，新增 `cancel_totp` 清理；`confirm_totp` 通过后才写入 `totp_secret`；已启用 TOTP 时拒绝覆盖（409 `totp_already_enabled`）。`/uc` 身份认证新增「当前登录密码」输入框，取消 TOTP 设置会调用 `cancel_totp`。
 - **DB-04**：`docs/mail rev.html` 外链 CSS 改用 `{{site_url}}` 占位、不再写死域名，实际地址由 `site.base_url` 决定（`api/config.php` 补充生产配置说明）；`api/lib/auth.php` 登录时清除会话待确认 TOTP 密钥。
 - **DB-05**：TOTP 防重放——新增 `gc_totp_verify_step()` 返回命中时间步、`gc_totp_consume_step()` 原子更新 `gc_users.totp_last_step`；同一时间步或更早时间步返回 400 `code_replayed` 并记风控日志 `two_factor_failed`（`reason=replayed`）；`confirm_totp` 确认时同样消耗时间步；关闭 / 清空 TOTP 密钥时重置该列；`api/lib/db.php` 与 SQL schema 新增列并自动迁移旧表。
+- **DB-06**：设备 Cookie `gc_device` 改为按用户隔离映射（`v2.<base64url(JSON)>`，最多 10 个账号，兼容旧版单 token 并自动升级）；同一浏览器切换账号不再互相覆盖受信任设备，移除当前设备只移除当前账号 token。
+- **DB-07**：邮箱后缀白名单不允许为空（保存返回 400 并提示填写 `*`）；`*` 表示全开放并独占白名单；空列表兜底拒绝注册；后台设置页支持 `*` 并禁止移除最后一项。
+- **DB-08**：管理员角色 / 状态变更改为事务 + 锁（SQLite `BEGIN IMMEDIATE`，MySQL `FOR UPDATE`）内检查“至少保留一个可用管理员”；变更提交后写审计日志 `admin_user_updated`（含操作者、目标与前后值）。
 - **DB-03**：暂不处理（延期）——OIDC 默认关闭，开启前需补齐回调 2FA 判定（见 `danger_bug.md`）。
 
 ## [0.2.0] - 2026-12-26

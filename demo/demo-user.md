@@ -43,7 +43,7 @@
 | `status` | `active` / `disabled`（禁用后无法登录） |
 
 - 密码规则（注册与 `/uc` 改密一致）：**5–257 位**，仅允许字母、数字与 `!@#$%^&*.?`。
-- **邮箱后缀白名单**：普通注册仅允许后台配置的邮箱后缀，默认 `gmail.com`、`qq.com`、`163.com`、`126.com`；`/api/auth/public-config.php` 向前端提供当前配置；后端 `register.php` 强校验（否则 `email_suffix_not_allowed`）。
+- **邮箱后缀白名单**：普通注册仅允许后台配置的邮箱后缀，默认 `gmail.com`、`qq.com`、`163.com`、`126.com`；白名单**不允许为空**（保存时拦截，空列表兜底也拒绝注册）；如需放开全部邮箱后缀请填写 `*`（全开放，`*` 独占白名单）。`/api/auth/public-config.php` 向前端提供当前配置；后端 `register.php` 强校验（否则 `email_suffix_not_allowed`）。
 - **邮箱验证码**：`settings.toml` 的 `require_email_verification = true` **且 SMTP 已配置**时，普通注册必须提交 `code`（6 位数字，10 分钟有效，最多尝试 5 次，bcrypt 存库，新申请作废旧码）。SMTP 未配置时不强制。
 - **频控与风控**：邮箱验证码按 IP 限制（默认 10 分钟 10 次），超限返回 429 并自动临时封禁该 IP 30 分钟、写入风控日志。注册、验证码申请、登录、2FA 校验受 IP 黑名单拦截；登录接口对非管理员账号（含不存在账号）在密码校验前即返回 403 `ip_blocked`，被封 IP 下无法区分密码是否正确；管理员账号不受登录限制，可登录后台解封。
 - **管理员新增用户**（`/api/admin/user_create.php`）：可用任意合法邮箱，不校验后缀、不发验证码，直接建号（用于绕过白名单或 SMTP 未配置时的人工开号）。
@@ -72,7 +72,7 @@
 ## 五、会话与缓存
 
 - **权威登录态**：PHP 会话 Cookie `gc_session` + `/api/auth/me.php` 校验；会话记录存于 `gc_user_sessions`（含设备、IP、UA、过期与撤销状态，每次请求校验并滑动续期）。
-- **受信任设备**：设备 Cookie `gc_device`（1 年，HttpOnly + SameSite=Lax），库中仅存 sha256；2FA 通过后该设备记 `two_factor_verified`；在 `/uc` →「登录设备」移除设备会撤销其会话、删除记录，移除当前设备则立即退出登录。
+- **受信任设备**：设备 Cookie `gc_device`（1 年，HttpOnly + SameSite=Lax），值为按用户隔离的映射 `v2.<base64url(JSON {userId: token})>`（最多 10 个账号；库中仅存 token 的 sha256；兼容旧版单个 token 并自动升级）。同一浏览器切换账号互不覆盖：登录账号 B 不会清除账号 A 的受信任设备；移除当前设备只移除当前账号在映射中的 token。2FA 通过后该设备记 `two_factor_verified`；在 `/uc` →「登录设备」移除设备会撤销其会话、删除记录，移除当前设备则立即退出登录。
 - **`localStorage['site-auth']`**：仅首屏缓存，字段来自 `Auth.setUser(user)`：
   ```json
   {
@@ -131,7 +131,7 @@
 | `/uc` 通知配置 | 空态占位「暂无通知配置」，后端无接口 |
 | `/console` 侧栏管理员信息、退出登录、路由守卫 | 真实会话（`/api/auth/me.php`、`/logout.php`） |
 | `/console` 总览注册用户统计 | 真实接口 `/api/admin/stats.php`（`gc_users` 总数）；待审评论仍占位（`commentsReady=false`） |
-| `/console` 用户管理 | 真实：`/api/admin/users.php`（搜索 / 筛选 / 分页）、`/api/admin/user.php`（角色 / 启用禁用）、`/api/admin/user_create.php`（新增用户）；防自降自禁、至少保留一个可用管理员 |
+| `/console` 用户管理 | 真实：`/api/admin/users.php`（搜索 / 筛选 / 分页）、`/api/admin/user.php`（角色 / 启用禁用）、`/api/admin/user_create.php`（新增用户）；防自降自禁、至少保留一个可用管理员（事务 + 行锁）；角色 / 状态变更写审计日志 `admin_user_updated` |
 | `/console` 站点设置 | 真实可编辑（邮箱后缀白名单、SMTP 与测试发信、验证码频控 / 2FA / 风控策略，落 `settings.toml`）；`SITE_CONFIG` 标题等静态项仍只读 |
 | `/console` 风控 | 真实：`/api/admin/risk.php`（策略摘要、IP 永久 / 临时黑名单添加与移除、风控日志） |
 | `/console` 游戏管理 / 热门推荐 | 读取 `data/all.json` + `data/hot.json`，改动仅写 `localStorage['console-draft']`，可导出 JSON / 重置演示；**未落库** |
@@ -156,12 +156,12 @@ python run.py
 首次访问自动在 `api/storage/users.sqlite` 建表（`gc_users`、`gc_user_identities`、`gc_email_codes`、`gc_login_devices`、`gc_user_sessions`、`gc_ip_blocks`、`gc_risk_logs`）；后台保存设置时生成 / 更新 `api/storage/settings.toml`。
 
 测试路径：
-1. **注册**：打开 `/register`，普通注册需使用白名单邮箱（默认 `@gmail.com` / `@qq.com` / `@163.com` / `@126.com`；用 `example.com` 会被拒绝）。SMTP 未配置时注册不强制邮箱验证码；配置 SMTP 且 `require_email_verification = true` 时才要求验证码。也可由管理员在 `/console` →「用户管理」→「新增用户」直接建号（任意合法邮箱）。
+1. **注册**：打开 `/register`，普通注册需使用白名单邮箱（默认 `@gmail.com` / `@qq.com` / `@163.com` / `@126.com`；用 `example.com` 会被拒绝；管理员在站点设置填 `*` 则放开全部后缀）。SMTP 未配置时注册不强制邮箱验证码；配置 SMTP 且 `require_email_verification = true` 时才要求验证码。也可由管理员在 `/console` →「用户管理」→「新增用户」直接建号（任意合法邮箱）。
 2. **守卫**：未登录访问 `/uc/` 或 `/console/` → 跳 `/login?redirect=…`；普通用户访问 `/console/` 被送回 `/uc/`。
 3. **提权**：`php api/tools/set_role.php <邮箱|用户名|UUID> super_admin`，重新登录后默认进 `/console/`。
 4. **资料 / 改密**：修改显示名称 / 描述、修改密码 → 刷新后仍保留（真实落库）。
 5. **2FA**：`/uc` →「身份认证」先输入当前登录密码，再启用 TOTP（扫码 / 手动密钥 + 6 位码确认）或切换邮箱验证码 2FA（需先配置 SMTP）；退出重登触发二次验证；同一受信任设备下次登录免验证；`/uc` →「登录设备」可查看并移除设备。
-6. **站点设置 / SMTP**：`/console` →「站点设置」增删后缀白名单、配置 SMTP 并点「测试发信」；测试可用本地假 SMTP（`secure = none`，仅限本地，勿用于生产）。
+6. **站点设置 / SMTP**：`/console` →「站点设置」增删后缀白名单（不允许为空；添加 `*` 表示全开放）、配置 SMTP 并点「测试发信」；测试可用本地假 SMTP（`secure = none`，仅限本地，勿用于生产）。
 7. **风控**：`/console` →「风控」手动添加永久 / 临时黑名单与移除；注意临时封禁以 IP 为单位，会同时拦截本机其他普通账号的认证请求（管理员不受限）。
 8. **游戏草稿**：`/console` →「游戏管理 / 热门推荐」新增、编辑、排序写入 `console-draft`，可导出 JSON / 重置演示。
 9. **退出登录**：调 `/api/auth/logout.php` 撤销会话并跳 `/login`。
@@ -255,7 +255,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 - `api/storage/` 禁止公网访问（Apache 用 `.htaccess`，Nginx 加 `location ^~ /api/storage/ { deny all; }`；`php -S` 不读取 `.htaccess`，仅限本机使用）；`settings.toml` 含明文 SMTP 密码，`users.sqlite` 含 TOTP 密钥，均不可提交 Git；`api/tools/set_role.php` 生产环境禁止 Web 访问（仅 CLI 执行）。
 - 写操作有同源校验（Origin / Sec-Fetch-Site）；密码永不明文存储（`password_hash`；注意 bcrypt 仅取前 72 字节，密码上限 257 为字符长度限制）。
 - 建议在 `api/config.local.php` 配置 `site.base_url`：邮件模板外链已改用 `{{site_url}}` 占位（不写死域名），实际域名由 `site.base_url` 决定；该值为空时仍会退化为按请求 `Host` 头推导，可能受 Host 注入影响。
-- **0.2.0 审视发现的待加固项**（详见 `danger_bug.md`；DB-01 / DB-02 / DB-04 / DB-05 已在 `fix/security-bugs` 修复，DB-03 暂不处理，其余尚未改代码）：OIDC 回调未过 2FA（暂不处理 / 延期）；邮箱后缀白名单清空即放开全部；多账号共用同一设备 Cookie 的信任覆盖；管理员角色变更无风控审计。
+- **0.2.0 审视发现的待加固项**（详见 `danger_bug.md`）：DB-01 / DB-02 / DB-04 / DB-05 / DB-06 / DB-07 / DB-08 已在 `fix/security-bugs` 修复；DB-03（OIDC 回调未过 2FA）暂不处理 / 延期；DB-09 前端 2FA 状态细节仅部分修复；DB-10 属运维加固（Nginx 对 `/api/storage/` 等敏感路径拒绝访问）。
 
 ---
 
@@ -275,7 +275,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 - **为什么登录后不再认 `admin` 用户名？**
   旧演示规则已废弃；现在角色只看数据库 `gc_users.role`，需用 `api/tools/set_role.php` 提权或在 `/console` 用户管理中调整。
 - **注册提示邮箱后缀不允许？**
-  普通注册默认只允许 `gmail.com / qq.com / 163.com / 126.com`，管理员可在 `/console` →「站点设置」增删白名单，或用「用户管理 → 新增用户」直接建号。
+  普通注册默认只允许 `gmail.com / qq.com / 163.com / 126.com`，管理员可在 `/console` →「站点设置」增删白名单（不允许为空；添加 `*` 表示全部开放），或用「用户管理 → 新增用户」直接建号。
 - **为什么注册没要求邮箱验证码？**
   SMTP 未配置时不强制；配置 SMTP 且 `require_email_verification = true` 后才要求，此时收不到邮件请到「站点设置」用「测试发信」排查。
 - **邮箱 2FA 收不到验证码？**

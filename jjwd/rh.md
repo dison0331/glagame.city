@@ -359,7 +359,7 @@ jjwd/                         交接文档（就是本目录）
 
 - 统一由 `gc_require_admin()` 校验：需登录且 `role` 为 `super_admin` 或兼容的 `admin`，否则 403 `forbidden`。
 - 搜索 LIKE 通配符已转义（`ESCAPE '!'`，MySQL / SQLite 通用）；分页参数强转整数并限制上限。
-- 不能降级或禁用当前登录账号；系统至少保留一个可用管理员；禁用用户后其已有会话在下次请求校验时自动失效。
+- 不能降级或禁用当前登录账号；系统至少保留一个可用管理员（在 SQLite `BEGIN IMMEDIATE` / MySQL 事务 + `FOR UPDATE` 中检查并更新，防并发绕过）；角色 / 状态变更写审计日志 `admin_user_updated`（detail 含操作者、目标、变更前后值）；禁用用户后其已有会话在下次请求校验时自动失效。
 - 前端 `/console` 用户管理页调用上述接口；总览注册用户取 `stats.users`；待审评论仍为占位。
 - 未实现的可选后续：用户详情、重置密码、强制下线、查看 OIDC 绑定。
 
@@ -375,7 +375,7 @@ jjwd/                         交接文档（就是本目录）
 
 - PHP 7.4 没有内置 TOML 扩展，项目在 `api/lib/toml.php` 实现了精简的 TOML 读写（标量、数组、注释、引号转义）；配置只在服务端读写，文件权限 0600 且目录已禁止公网访问，不会进入 Git。
 - 默认值：
-  - 注册邮箱后缀：`gmail.com`、`qq.com`、`163.com`、`126.com`；`require_email_verification = true`（只有 SMTP 已配置时才真正要求验证码）。
+  - 注册邮箱后缀：`gmail.com`、`qq.com`、`163.com`、`126.com`（白名单不允许为空；全开放填 `*`）；`require_email_verification = true`（只有 SMTP 已配置时才真正要求验证码）。
   - SMTP：端口 465、`ssl`、发件名「雾港·纸月」、超时 15 秒。
   - 验证码：10 分钟内最多 10 次；超限封 IP 30 分钟；验证码有效期 10 分钟、最多尝试 5 次。
   - 2FA：允许 TOTP 与邮箱验证码；`totp_issuer = 雾港·纸月`。
@@ -385,6 +385,7 @@ jjwd/                         交接文档（就是本目录）
 ### 2. 邮箱后缀限制与验证码
 
 - 普通注册：前端读取 `/api/auth/public-config.php` 提示允许后缀；后端 `register.php` 强校验（`email_suffix_not_allowed`），并校验邮箱验证码（`email_code_required`）。
+- 白名单规则（DB-07）：后台保存时不允许为空（返回 400「邮箱后缀白名单不能为空；如需放开全部邮箱后缀请填写 *」）；填写 `*` 表示放开全部邮箱后缀（`*` 独占白名单）；读取到历史空列表时 `gc_email_suffix_allowed()` 兜底拒绝注册，避免误放开全部。
 - 管理员新增用户（`/api/admin/user_create.php`）：可用任意合法邮箱，不校验后缀、不发验证码，直接建号。
 - 邮箱验证码：`api/lib/email_code.php` 生成 6 位随机码，bcrypt 存库；新申请作废旧码；过期 / 错误次数超限自动失效；SMTP 发送失败会记风控日志并返回可见错误。
 - 频控：按 IP 统计窗口内 `email_code_request` 事件，超过上限返回 429，风险开时自动加临时黑名单并写 `email_code_rate_limit` / `ip_block_added` 日志。默认正好允许 10 次请求，第 11 次触发封禁。
@@ -404,7 +405,7 @@ jjwd/                         交接文档（就是本目录）
 
 ### 4. 登录设备与会话
 
-- 设备 Cookie：`gc_device`（64 位十六进制随机 token，HttpOnly + SameSite=Lax，1 年）；数据库只存 sha256。设备名按 UA 简单识别（Windows / Android / iOS / macOS / Linux + Chrome / Edge / Firefox / Safari）。
+- 设备 Cookie：`gc_device`（值保存按用户隔离的映射 `v2.<base64url(JSON {userId: token})>`，单 Cookie 最多 10 个账号；每个 token 为 64 位十六进制随机值，HttpOnly + SameSite=Lax，1 年；数据库只存 sha256；兼容旧版单个 token 并自动升级）。同一浏览器切换账号不覆盖其他账号的受信任设备；移除当前设备只移除当前账号在映射中的 token，映射为空才清 Cookie。设备名按 UA 简单识别（Windows / Android / iOS / macOS / Linux + Chrome / Edge / Firefox / Safari）。
 - 会话表 `gc_user_sessions`：每次登录写入一条记录（hash(session_id)、设备、IP、UA、过期时间、撤销时间）；每次请求校验未撤销、未过期、session_id 匹配，并滑动续期。
 - `/uc` →「登录设备」：列出当前设备与历史设备（设备名、当前/在线/受信任徽章、IP、最近活动、首次登录、最近登录、UA）；移除设备会撤销其会话、删除设备记录，若移除的是当前设备则立即清理登录 Cookie 并跳登录页。
 - 退出登录会撤销当前会话记录但**保留设备记录与信任**；同一浏览器切换账号重新登录时会撤销旧会话记录，避免设备列表残留“在线”。
@@ -415,7 +416,7 @@ jjwd/                         交接文档（就是本目录）
 - 封禁类型：永久黑名单（`blacklist`，无过期时间）与临时黑名单（`temp`，1–10080 分钟）；后台风控面板可添加 / 移除。
 - 拦截范围：普通账号的注册、邮箱验证码申请、登录、2FA 登录校验；管理员账号可在封禁 IP 下登录后台以处理风控 / 解封。
 - 登录拦截顺序：`login.php` 对非管理员账号（含不存在的账号）在密码校验之前执行 IP 封禁检查，被封 IP 下统一返回 403 `ip_blocked`（不再通过 401/403 差异暴露密码对错或账号是否存在）；管理员豁免该检查以便解封。
-- 风控日志事件：`email_code_request`、`email_code_rate_limit`、`ip_block_added`、`ip_blocked_access`、`email_code_failed`、`email_code_send_failed`、`login_failed`、`two_factor_failed`、`two_factor_changed`、`device_removed`、`admin_settings_updated`、`admin_user_created`、`smtp_test_sent/failed` 等。
+- 风控日志事件：`email_code_request`、`email_code_rate_limit`、`ip_block_added`、`ip_blocked_access`、`email_code_failed`、`email_code_send_failed`、`login_failed`、`two_factor_failed`、`two_factor_changed`、`device_removed`、`admin_settings_updated`、`admin_user_created`、`admin_user_updated`、`smtp_test_sent/failed` 等。
 
 ### 6. 验证与测试环境提醒
 

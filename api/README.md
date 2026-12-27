@@ -77,7 +77,7 @@ return [
 
 - 登录框 `account` 支持 **邮箱 / 用户名 / UUID**，后端统一按不区分大小写匹配。
 - 密码规则（与 `/uc` 修改密码提示一致）：5–257 位，仅允许字母、数字与 `!@#$%^&*.?`。
-- **邮箱后缀白名单**：普通注册仅允许管理后台配置的白名单后缀（默认 `gmail.com`、`qq.com`、`163.com`、`126.com`）；管理员在「用户管理 → 新增用户」创建账号时可使用任意合法邮箱，并跳过邮箱验证码。
+- **邮箱后缀白名单**：普通注册仅允许管理后台配置的白名单后缀（默认 `gmail.com`、`qq.com`、`163.com`、`126.com`）；白名单**不允许为空**（保存时拦截；空列表兜底也拒绝注册）；如需放开全部邮箱后缀请填写 `*`（全开放，`*` 独占白名单）。管理员在「用户管理 → 新增用户」创建账号时可使用任意合法邮箱，并跳过邮箱验证码。
 - **邮箱验证码**：配置 SMTP 且开启「注册需邮箱验证」后，注册必须提交邮箱验证码（`/api/auth/email_code.php` 获取、`register.php` 的 `code` 字段校验）。
 - 注册成功后自动登录并返回用户信息；前端跳转 `/uc/`。
 - 普通用户访问 `/console` 会被重定向回 `/uc/`。
@@ -113,7 +113,7 @@ php api/tools/set_role.php <邮箱|用户名|UUID> super_admin
 | `/api/auth/password.php` | POST | 修改密码 `{ oldPassword, newPassword, newPassword2 }`（需登录） |
 | `/api/auth/providers.php` | GET | 探测第三方登录方式（是否启用 Halo OIDC） |
 | `/api/admin/users.php` | GET | 管理员：用户列表，支持 `q`（用户名/昵称/邮箱/UUID）、`role`（`admin`/`user`）、`status`（`active`/`disabled`）、`page`、`pageSize`（≤50） |
-| `/api/admin/user.php` | POST | 管理员：修改用户 `{ id, role?, status? }`；`role` 可为 `user`/`super_admin`，`status` 可为 `active`/`disabled` |
+| `/api/admin/user.php` | POST | 管理员：修改用户 `{ id, role?, status? }`；`role` 可为 `user`/`super_admin`，`status` 可为 `active`/`disabled`；防自降自禁、至少保留一个可用管理员（事务 + 行锁），变更写审计日志 `admin_user_updated` |
 | `/api/admin/user_create.php` | POST | 管理员：创建用户 `{ username, email, password, nickname?, role? }`；绕过邮箱后缀白名单与邮箱验证码 |
 | `/api/admin/settings.php` | GET / POST | 管理员：读取 / 更新运行期配置（邮箱后缀白名单、SMTP、验证码频控、2FA 开关、风控开关），写入 `settings.toml` |
 | `/api/admin/risk.php` | GET / POST | 管理员：风控面板（IP 封禁列表、风控日志、当前策略）；`add_blacklist` / `add_temp`（含 `minutes`）/ `remove` |
@@ -131,7 +131,7 @@ php api/tools/set_role.php <邮箱|用户名|UUID> super_admin
 会话说明：
 
 - 登录会话 Cookie 名 `gc_session`，`HttpOnly`、`SameSite=Lax`、HTTPS 下自动 `Secure`，默认有效期 7 天；服务端在 `gc_user_sessions` 保存会话记录并校验撤销 / 过期。
-- 设备 Cookie 名 `gc_device`（随机 64 位十六进制 token，数据库只存 sha256），`HttpOnly`、`SameSite=Lax`、1 年；用于登录设备列表与受信任设备免 2FA。
+- 设备 Cookie 名 `gc_device`（值为按用户隔离的映射 `v2.<base64url(JSON {userId: token})>`，最多保留 10 个账号；每个 token 64 位十六进制随机值，数据库只存 sha256；兼容旧版单个 64 位 token 并自动升级），`HttpOnly`、`SameSite=Lax`、1 年；用于登录设备列表与受信任设备免 2FA，同一浏览器切换账号互不覆盖。
 - 登录成功后 `session_regenerate_id(true)` 防会话固定；退出或移除设备会撤销对应会话并清除 Cookie。
 - 写操作要求同源（校验 `Origin` / `Sec-Fetch-Site`），并配合 SameSite Cookie 防 CSRF。
 - 前端 `assets/js/auth.js` 的 `localStorage['site-auth']` 仅作为首屏渲染缓存，**不作为鉴权依据**。
@@ -204,9 +204,9 @@ return [
 
 ### 7.2 后台可管理内容
 
-- **站点设置**（`GET/POST /api/admin/settings.php`）：邮箱后缀白名单增删；SMTP 配置与测试发信；验证码频控、2FA 开关、风控开关、信任反代开关。SMTP 密码不会回显，留空表示保持不变，传 `smtp.clear_password=true` 可清空。
-- **风控**（`GET/POST /api/admin/risk.php`）：IP 永久黑名单 / 临时黑名单（1–10080 分钟）的添加与移除；查看最近风控事件日志（注册验证码申请与超限、封禁拦截、登录失败、2FA 失败、设备移除等）。
-- **用户管理**：支持管理员创建用户（绕过邮箱后缀白名单与邮箱验证码）。
+- **站点设置**（`GET/POST /api/admin/settings.php`）：邮箱后缀白名单增删（不允许为空；填 `*` 表示全开放）；SMTP 配置与测试发信；验证码频控、2FA 开关、风控开关、信任反代开关。SMTP 密码不会回显，留空表示保持不变，传 `smtp.clear_password=true` 可清空。
+- **风控**（`GET/POST /api/admin/risk.php`）：IP 永久黑名单 / 临时黑名单（1–10080 分钟）的添加与移除；查看最近风控事件日志（注册验证码申请与超限、封禁拦截、登录失败、2FA 失败、设备移除、管理员用户变更等）。
+- **用户管理**：支持管理员创建用户（绕过邮箱后缀白名单与邮箱验证码）；角色 / 状态变更在 SQLite `BEGIN IMMEDIATE` / MySQL 事务 + `FOR UPDATE` 中完成并写审计日志 `admin_user_updated`。
 
 ### 7.3 2FA 与登录设备
 

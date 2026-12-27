@@ -105,9 +105,46 @@ function gc_admin_list_users(array $opts): array
 }
 
 /**
+ * 管理员用户变更事务辅助：SQLite 使用 BEGIN IMMEDIATE 先占写锁；MySQL 使用事务 + 行锁
+ */
+function gc_admin_tx_begin(PDO $pdo): string
+{
+    $driver = (string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    if ($driver === 'sqlite') {
+        $pdo->exec('BEGIN IMMEDIATE');
+    } else {
+        $pdo->beginTransaction();
+    }
+    return $driver;
+}
+
+function gc_admin_tx_commit(PDO $pdo, string $driver): void
+{
+    if ($driver === 'sqlite') {
+        $pdo->exec('COMMIT');
+    } else {
+        $pdo->commit();
+    }
+}
+
+function gc_admin_tx_rollback(PDO $pdo, string $driver): void
+{
+    try {
+        if ($driver === 'sqlite') {
+            $pdo->exec('ROLLBACK');
+        } elseif ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+    } catch (Throwable $e) {
+        // 忽略回滚异常（连接关闭时数据库会自动回滚未提交事务）
+    }
+}
+
+/**
  * 修改用户角色 / 状态：POST /api/admin/user.php
  * $newRole: null | user | super_admin
  * $newStatus: null | active | disabled
+ * 角色 / 状态变更在事务 + 锁内完成（防止并发绕过“至少保留一个可用管理员”），提交后写审计日志。
  */
 function gc_admin_update_user(int $actorId, int $targetId, ?string $newRole, ?string $newStatus): array
 {
@@ -132,46 +169,88 @@ function gc_admin_update_user(int $actorId, int $targetId, ?string $newRole, ?st
 
     $table = gc_table('users');
     $pdo = gc_db();
-    $target = gc_find_user_by_id($targetId);
-    if (!$target) {
-        gc_fail('用户不存在', 404, 'user_not_found');
+    $driver = gc_admin_tx_begin($pdo);
+    try {
+        if ($driver !== 'sqlite') {
+            // 按固定顺序先锁定全部可用管理员行，再锁定目标行，避免并发降级绕过约束与死锁
+            $pdo->query(
+                "SELECT id FROM {$table}
+                 WHERE status = 'active' AND (role = 'super_admin' OR role = 'admin')
+                 ORDER BY id FOR UPDATE"
+            )->fetchAll();
+            $lockStmt = $pdo->prepare("SELECT * FROM {$table} WHERE id = ? FOR UPDATE");
+            $lockStmt->execute([$targetId]);
+            $target = $lockStmt->fetch();
+        } else {
+            // SQLite：BEGIN IMMEDIATE 已持有全局写锁，事务内检查与更新原子进行
+            $target = gc_find_user_by_id($targetId);
+        }
+        if (!$target) {
+            gc_admin_tx_rollback($pdo, $driver);
+            gc_fail('用户不存在', 404, 'user_not_found');
+        }
+
+        $currentRole = (string)($target['role'] ?? 'user');
+        $currentStatus = (string)($target['status'] ?? 'active');
+        $targetRole = $newRole !== null ? $newRole : $currentRole;
+        $targetStatus = $newStatus !== null ? $newStatus : $currentStatus;
+
+        // 不能降级 / 禁用当前登录的管理员账号
+        if ($targetId === $actorId) {
+            if (!gc_is_admin_role($targetRole)) {
+                gc_admin_tx_rollback($pdo, $driver);
+                gc_fail('不能降级当前登录的管理员账号', 400, 'self_demote');
+            }
+            if ($targetStatus !== 'active') {
+                gc_admin_tx_rollback($pdo, $driver);
+                gc_fail('不能禁用当前登录的管理员账号', 400, 'self_disable');
+            }
+        }
+
+        // 至少保留一个可用的管理员账号（事务内计数，并发下不会同时降级两个管理员）
+        $wasActiveAdmin = $currentStatus === 'active' && gc_is_admin_role($currentRole);
+        $willBeActiveAdmin = $targetStatus === 'active' && gc_is_admin_role($targetRole);
+        if ($wasActiveAdmin && !$willBeActiveAdmin) {
+            $stmt = $pdo->prepare(
+                "SELECT COUNT(*) FROM {$table}
+                 WHERE id <> ? AND status = 'active' AND (role = 'super_admin' OR role = 'admin')"
+            );
+            $stmt->execute([$targetId]);
+            if ((int)$stmt->fetchColumn() < 1) {
+                gc_admin_tx_rollback($pdo, $driver);
+                gc_fail('系统至少需要保留一个可用的管理员账号', 409, 'last_admin');
+            }
+        }
+
+        $stmt = $pdo->prepare("UPDATE {$table} SET role = ?, status = ?, updated_at = ? WHERE id = ?");
+        $stmt->execute([$targetRole, $targetStatus, gc_now(), $targetId]);
+
+        $fresh = gc_find_user_by_id($targetId);
+        if (!$fresh) {
+            gc_admin_tx_rollback($pdo, $driver);
+            gc_fail('更新用户失败', 500, 'user_update_failed');
+        }
+        gc_admin_tx_commit($pdo, $driver);
+    } catch (Throwable $e) {
+        gc_admin_tx_rollback($pdo, $driver);
+        throw $e;
     }
 
-    $currentRole = (string)($target['role'] ?? 'user');
-    $currentStatus = (string)($target['status'] ?? 'active');
-    $targetRole = $newRole !== null ? $newRole : $currentRole;
-    $targetStatus = $newStatus !== null ? $newStatus : $currentStatus;
-
-    // 不能降级 / 禁用当前登录的管理员账号
-    if ($targetId === $actorId) {
-        if (!gc_is_admin_role($targetRole)) {
-            gc_fail('不能降级当前登录的管理员账号', 400, 'self_demote');
-        }
-        if ($targetStatus !== 'active') {
-            gc_fail('不能禁用当前登录的管理员账号', 400, 'self_disable');
-        }
+    // 审计日志：角色 / 状态发生变化时写入风控日志（userId 记为目标用户，detail 记录操作者与变更）
+    $changes = [];
+    if ($currentRole !== $targetRole) {
+        $changes[] = 'role=' . $currentRole . '->' . $targetRole;
     }
-
-    // 至少保留一个可用的管理员账号
-    $wasActiveAdmin = $currentStatus === 'active' && gc_is_admin_role($currentRole);
-    $willBeActiveAdmin = $targetStatus === 'active' && gc_is_admin_role($targetRole);
-    if ($wasActiveAdmin && !$willBeActiveAdmin) {
-        $stmt = $pdo->prepare(
-            "SELECT COUNT(*) FROM {$table}
-             WHERE id <> ? AND status = 'active' AND (role = 'super_admin' OR role = 'admin')"
+    if ($currentStatus !== $targetStatus) {
+        $changes[] = 'status=' . $currentStatus . '->' . $targetStatus;
+    }
+    if ($changes) {
+        gc_risk_log(
+            'admin_user_updated',
+            'by=' . $actorId . ';target_id=' . $targetId . ';username=' . (string)($fresh['username'] ?? '') . ';' . implode(';', $changes),
+            null,
+            $targetId
         );
-        $stmt->execute([$targetId]);
-        if ((int)$stmt->fetchColumn() < 1) {
-            gc_fail('系统至少需要保留一个可用的管理员账号', 409, 'last_admin');
-        }
-    }
-
-    $stmt = $pdo->prepare("UPDATE {$table} SET role = ?, status = ?, updated_at = ? WHERE id = ?");
-    $stmt->execute([$targetRole, $targetStatus, gc_now(), $targetId]);
-
-    $fresh = gc_find_user_by_id($targetId);
-    if (!$fresh) {
-        gc_fail('更新用户失败', 500, 'user_update_failed');
     }
     return $fresh;
 }
@@ -242,7 +321,11 @@ function gc_admin_settings_update(array $input): array
         $reg = $input['registration'];
         if (array_key_exists('allowed_email_suffixes', $reg)) {
             $raw = is_array($reg['allowed_email_suffixes']) ? $reg['allowed_email_suffixes'] : preg_split('/[\s,;]+/', (string)$reg['allowed_email_suffixes']);
-            $current['registration']['allowed_email_suffixes'] = gc_normalize_suffix_list(is_array($raw) ? $raw : []);
+            $normalized = gc_normalize_suffix_list(is_array($raw) ? $raw : []);
+            if (count($normalized) === 0) {
+                gc_fail('邮箱后缀白名单不能为空；如需放开全部邮箱后缀请填写 *', 400, 'validation_error');
+            }
+            $current['registration']['allowed_email_suffixes'] = $normalized;
         }
         if (array_key_exists('require_email_verification', $reg)) {
             $current['registration']['require_email_verification'] = (bool)$reg['require_email_verification'];

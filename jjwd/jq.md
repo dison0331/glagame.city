@@ -293,7 +293,7 @@
         "initUsersEvents: 搜索防抖 250ms、筛选 chips（全部/管理员/普通用户/已禁用）、刷新、上一页/下一页、操作按钮二次确认（设为/取消管理员、禁用/启用）",
         "updateUser: POST /api/admin/user.php { id, role?/status? } → 更新行、toast『用户信息已更新』、loadStats 并按当前筛选重拉列表；错误 toast（401 跳登录）",
         "renderDashboard / renderGames / renderHot / renderSettings: 渲染总览、表格（每页 8 条）、热门列表、站点设置（可编辑安全区 + 静态配置只读）",
-        "loadAdminSettings / fillSettingsForm / applySettingsResponse / saveSuffixes: GET/POST /api/admin/settings.php；后缀 chips 增删；SMTP 表单（密码不回显、留空保持不变）与 smtp_test 测试发信；securityForm 保存并重填",
+        "loadAdminSettings / fillSettingsForm / applySettingsResponse / saveSuffixes: GET/POST /api/admin/settings.php；后缀 chips 增删（不允许为空，添加 * 表示全开放；* 与具体后缀互斥；移除最后一项时提示）；SMTP 表单（密码不回显、留空保持不变）与 smtp_test 测试发信；securityForm 保存并重填",
         "loadRisk / renderRisk / renderRiskBlocks / renderRiskLogs / renderRiskPolicy: GET /api/admin/risk.php；添加永久/临时黑名单；移除（二次确认弹窗）；展示风控事件日志与当前策略",
         "initUserCreate / createUser: #userModal 新增用户 POST /api/admin/user_create.php，成功后关闭弹窗、toast、重拉用户与统计"
       ]
@@ -443,9 +443,9 @@
       "GET /api/oidc/login.php": "发起 Halo OIDC 授权（state/nonce/PKCE S256；?redirect= 站内路径）",
       "GET /api/oidc/callback.php": "OIDC 回调：换令牌 → JWKS RS256 验签 → iss/aud/exp/nonce → UserInfo(sub 一致) → 关联/创建用户 → 建立会话",
       "GET /api/admin/users.php": "管理员用户列表：q / role(admin|user) / status(active|disabled) / page / pageSize(≤50) → { items, total, page, pageSize, pages }（需管理员，否则 403）",
-      "POST /api/admin/user.php": "管理员修改用户 { id, role?(user|super_admin), status?(active|disabled) }；防自降自禁、至少保留一个可用管理员（需管理员 + 同源）",
+      "POST /api/admin/user.php": "管理员修改用户 { id, role?(user|super_admin), status?(active|disabled) }；防自降自禁、至少保留一个可用管理员（SQLite BEGIN IMMEDIATE / MySQL 事务 + FOR UPDATE）；变更提交后写风控日志 admin_user_updated（detail 含 by/target_id/username/role/status 变更前后）",
       "POST /api/admin/user_create.php": "管理员新增用户 { username, email, password, nickname?, role? }；绕过邮箱后缀白名单与验证码",
-      "GET/POST /api/admin/settings.php": "读取 / 更新 settings.toml：邮箱后缀、SMTP（密码不回显/留空保留/clear_password 清空）、验证码频控、2FA 开关、风控开关",
+      "GET/POST /api/admin/settings.php": "读取 / 更新 settings.toml：邮箱后缀（不允许为空，* 表示全开放）、SMTP（密码不回显/留空保留/clear_password 清空）、验证码频控、2FA 开关、风控开关",
       "GET/POST /api/admin/risk.php": "GET → { blocks, logs, policy }；POST { action:'add_blacklist'|'add_temp'|'remove', ip, minutes?, reason? }",
       "POST /api/admin/smtp_test.php": "{ to } 发送测试邮件；失败返回 502 + message",
       "GET /api/admin/stats.php": "管理员总览统计 { stats: { games, hot, users, pendingComments, commentsReady } }（评论未接入时 commentsReady=false）"
@@ -457,12 +457,12 @@
       "错误信息统一避免账号枚举（登录失败统一『账号或密码错误』）",
       "前端 localStorage['site-auth'] 仅首屏缓存，不作鉴权依据",
       "OIDC：state/nonce 一次性校验（600s）+ PKCE S256 + ID Token RS256/JWKS 验签 + UserInfo sub 一致性",
-      "邮箱后缀白名单：普通注册强校验；管理员后台创建用户可绕过",
+      "邮箱后缀白名单：普通注册强校验；管理员后台创建用户可绕过；白名单不允许为空（保存时 400 拦截，空列表兜底拒绝注册），* 表示全开放（独占白名单）",
       "邮箱验证码：bcrypt 存储、10 分钟有效、最多 5 次尝试、新申请作废旧码；SMTP 使用 ssl/tls/none + AUTH LOGIN/PLAIN",
       "验证码按 IP 频控（默认 10 分钟 10 次），超限 429 + 自动临时封禁 30 分钟 + 风控日志上报",
       "IP 封禁拦截普通账号认证流程；管理员账号可在封禁 IP 下登录以解封；login.php 在密码校验前检查非管理员账号（含不存在账号）并统一返回 403 ip_blocked",
       "2FA：TOTP（Base32 密钥、otpauth URI）与邮箱验证码；通过后设备信任标记（数据库存 sha256），新设备/被移除设备需重新 2FA；TOTP 防重放：gc_users.totp_last_step 记录最近通过的时间步，同一/更早时间步返回 400 code_replayed 并记 two_factor_failed(reason=replayed)，confirm_totp 同样消耗时间步",
-      "会话记录校验 session_id 哈希并滑动续期；移除当前设备立即失效并清 gc_device Cookie"
+      "会话记录校验 session_id 哈希并滑动续期；移除当前设备仅移除当前账号在 gc_device 映射中的 token（其他账号保留），映射为空才清 Cookie"
     ],
     "admin_bootstrap": "php api/tools/set_role.php <邮箱|用户名|UUID> super_admin（register 默认角色 user）；/console 用户管理可设置角色 / 启用禁用（不可自降自禁，至少保留一个可用管理员）",
     "frontend": {
@@ -496,13 +496,13 @@
         "risk": {"enabled": true, "trust_proxy": false}
       },
       "api": {
-        "GET/POST /api/admin/settings.php": "管理员读取/更新配置；SMTP 密码不回显，留空保持，clear_password=true 清空",
+        "GET/POST /api/admin/settings.php": "管理员读取/更新配置；邮箱后缀白名单不允许为空（* 表示全开放）；SMTP 密码不回显，留空保持，clear_password=true 清空",
         "POST /api/admin/smtp_test.php": "{ to } 发送测试邮件",
         "GET /api/auth/public-config.php": "注册允许后缀、是否需要邮箱验证、SMTP 状态、2FA 可用方式"
       }
     },
     "email_suffix_policy": {
-      "normal_register": "仅允许白名单后缀，否则 400 email_suffix_not_allowed",
+      "normal_register": "仅允许白名单后缀，否则 400 email_suffix_not_allowed；白名单为空时拒绝注册；* 表示全开放",
       "admin_create": "POST /api/admin/user_create.php 可使用任意合法邮箱并跳过邮箱验证码",
       "frontend": "register/index.html 读取 public-config 显示后缀提示并本地预校验"
     },
@@ -528,12 +528,12 @@
       "libraries": ["api/lib/totp.php", "api/lib/device.php"]
     },
     "devices_sessions": {
-      "device_cookie": "gc_device（64 位 hex，HttpOnly + SameSite=Lax，1 年；数据库存 sha256）",
+      "device_cookie": "gc_device（v2.<base64url(JSON {userId: token})>，单 Cookie 最多 10 个账号；HttpOnly + SameSite=Lax，1 年；数据库存 token 的 sha256；兼容旧版单个 64 位 hex token 并自动升级）",
       "session_cookie": "gc_session（HttpOnly + SameSite=Lax；gc_user_sessions 存 session_hash/device_id/expires_at/revoked_at）",
       "device_name_from_ua": "OS + 浏览器（Windows/Android/iOS/macOS/Linux + Chrome/Edge/Firefox/Safari）",
       "endpoints": {
         "GET /api/auth/devices.php": "{ devices:[{id,name,userAgent,ip,trusted,active,sessionCount,current,createdAt,lastSeenAt,lastLoginAt}], currentDeviceId }",
-        "POST /api/auth/devices.php": "{ action:'remove', id } → 撤销该设备会话并删除设备记录；若为当前设备清 Cookie 并返回 wasCurrent=true"
+        "POST /api/auth/devices.php": "{ action:'remove', id } → 撤销该设备会话并删除设备记录；若为当前设备仅移除该账号在 gc_device 映射中的 token（其他账号保留）并返回 wasCurrent=true"
       },
       "logout": "撤销当前会话记录但保留设备记录与信任",
       "frontend": "uc/index.html 登录设备面板（#ucDevicesList / #ucDevicesRefreshBtn）；uc.js loadDevices/renderDevices/removeDevice"
@@ -547,7 +547,7 @@
       },
       "enforcement": "普通账号 register / email_code / login / two_factor_login 被拦截返回 403 ip_blocked；login 对非管理员账号（含不存在账号）在密码校验前先查 IP 封禁（统一 403，不区分密码对错）；管理员账号可在封禁 IP 下登录以解封",
       "auto_block": "邮箱验证码频控超限时若 risk.enabled，自动 temp 封禁该 IP block_minutes（默认 30 分钟）",
-      "events": ["email_code_request", "email_code_rate_limit", "ip_block_added", "ip_blocked_access", "email_code_failed", "email_code_send_failed", "login_failed", "two_factor_failed", "two_factor_changed", "device_removed", "admin_settings_updated", "admin_user_created", "smtp_test_sent", "smtp_test_failed"],
+      "events": ["email_code_request", "email_code_rate_limit", "ip_block_added", "ip_blocked_access", "email_code_failed", "email_code_send_failed", "login_failed", "two_factor_failed", "two_factor_changed", "device_removed", "admin_settings_updated", "admin_user_created", "admin_user_updated", "smtp_test_sent", "smtp_test_failed"],
       "frontend": "console/index.html 风控视图（#riskBlocksBody / #riskLogsBody / #riskPolicyInfo）；console.js loadRisk/renderRisk"
     },
     "files_added": [
