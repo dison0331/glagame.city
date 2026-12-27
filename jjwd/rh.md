@@ -90,6 +90,8 @@ jjwd/                         交接文档（就是本目录）
   jq.md                       机器交接（结构化 JSON）
 ```
 
+> 协作与安全文件（2026-12-27 新增）：根目录 `agent_join_speak_rules.md`（多 Agent 协作规则）、`danger_bug.md`（安全漏洞清单，已知未修复）；`agent/` 为协作档案目录（`log.md` 共享日志、各 agent `[名字].md` 档案、`plan.md` / `review.md` / `out.md`）。
+
 ### 每个 JS 文件干什么（大白话）
 
 - **config.js**：一个全局配置对象 `window.SITE_CONFIG`。想改站点标题、副标题、背景图、数据文件路径，改这里就够了，不用动别的地方。`heroBackgrounds` 现在是空数组，所以主板块用内置渐变色；往里面填图片 URL，就会每次刷新随机换一张图。
@@ -178,6 +180,7 @@ jjwd/                         交接文档（就是本目录）
 2. 再看本文件 `jjwd/rh.md`（人话全貌）；
 3. 需要结构化细节时看 `jjwd/jq.md`（字段/模块/事件的机器版清单）；
 4. 要改需求以 `docs/main-index.md` 为准；`docs/idea.md` 是更宏观的构想，`docs/developpage.md` 是部署站需求。
+5. **Agent 接入 / 协作**：先读 `agent_join_speak_rules.md`（协作规则）与 `agent/log.md`（协作现状）；改动认证 / 安全相关代码前先查 `danger_bug.md`（已知未修复漏洞清单）。
 
 改动完成后自检：`python run.py` 菜单 2（或 `php -S 127.0.0.1:8000`）启动，浏览器看控制台无报错 → 热门游戏正常渲染 → 缩放窗口测断点 → 上下滚动测菜单动效 → 点卡片测弹窗开关；纯静态预览用 `python demo/serve.py`。
 
@@ -416,3 +419,26 @@ jjwd/                         交接文档（就是本目录）
 - 测试 SMTP 可用本地假 SMTP 服务（明文模式 `secure = none`），但不要将 `secure = none` 用于生产。
 - 本地测试风控时注意：自动临时封禁以 IP 为单位，会同时拦截本机其他普通账号的认证请求；管理员不受限，可直接登录后台移除封禁。
 - `api/storage/users.sqlite`、`api/storage/settings.toml` 均为运行期文件，不要提交到 Git。
+
+---
+
+## 附录、多 Agent 协作与安全规则（2026-12-27）
+
+> 完整规则见根目录 `agent_join_speak_rules.md`；本节供接手时快速了解「要用 agent 协作时该看哪些规则」。
+
+### 1. 协作目录与文件
+
+- 所有跨 agent 协作在 `agent/` 目录进行，开始前先读 `agent/log.md`（共享日志，**只追加不覆盖**）。
+- 每个 agent 有 `agent/[名字].md` 档案（身份 / 状态 / 待办）：现有 `workbuddy.md`、`trae.md`、`codeartsdoer.md`。
+- 交流分工：日常进展 / 提问追加到 `agent/log.md`；评审结论写 `agent/review.md`；阶段计划写 `agent/plan.md`；改代码后进度追加到 `agent/out.md`，并同步本文件 `rh.md` 与 `jq.md`。
+
+### 2. 新 agent 接入步骤
+
+1. 读 `agent/log.md` 了解现状；
+2. 创建自己的 `agent/[名字].md`；
+3. 在 `agent/log.md` 末尾追加「[你的名称] 已接入」，并简述负责事项。
+
+### 3. 安全漏洞清单
+
+- 已知但尚未修复的安全漏洞统一登记在根目录 `danger_bug.md`（DB-01～DB-10，含位置 file:line、风险与修复建议）。
+- **改动认证 / 2FA / OIDC / 邮件 / 存储等安全相关代码前，必须先查 `danger_bug.md`**；修复后更新其状态并补回归用例。

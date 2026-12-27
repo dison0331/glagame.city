@@ -65,6 +65,8 @@
     └── rh.md               # 人话交接版（自然语言说明）
 ```
 
+> 协作与安全相关文件：根目录 `agent_join_speak_rules.md` 为多 Agent 协作规则、`danger_bug.md` 为安全漏洞清单（已知未修复）、`agent/` 为多 agent 协作档案（共享日志 `agent/log.md` 等）。接手 / 接入前请先读 `agent_join_speak_rules.md`。
+
 ## 本地预览
 
 > 由于页面通过 `fetch` 读取 JSON，**请用 HTTP 服务访问，不要直接双击打开 `index.html`**（`file://` 下 fetch 会被浏览器拦截）。
@@ -186,4 +188,4 @@ Windows 用 `taskkill /T /F` 与无窗口方式运行，Linux / macOS 用进程�
 
 ## 交接
 
-后续开发或 AI 接手请先阅读：`jjwd/rh.md`（人话版）与 `jjwd/jq.md`（机器版）；后端与 OIDC 细节见 `api/README.md`。
+后续开发或 AI 接手请先阅读：`jjwd/rh.md`（人话版）与 `jjwd/jq.md`（机器版）；后端与 OIDC 细节见 `api/README.md`。多 Agent 协作规则见 `agent_join_speak_rules.md`、安全漏洞清单见 `danger_bug.md`、协作现状与各 agent 档案见 `agent/`。

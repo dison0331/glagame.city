@@ -37,6 +37,7 @@
 - 纯静态站点，HTML 与 CSS 分离，数据通过 JSON 提供。
 - 版本号统一三段式 `MAJOR.MINOR.PATCH`，发布时同步更新 `VERSION`、`CHANGELOG.md`。
 - 交接材料见 `jjwd/rh.md`（人话版）与 `jjwd/jq.md`（机器版）。
+- 多 Agent 协作规则见根目录 `agent_join_speak_rules.md`；已知安全漏洞清单见 `danger_bug.md`。
 
 ---
 

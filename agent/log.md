@@ -144,3 +144,35 @@
 - `demo/demo-user.md`：重写至 0.2.0（后缀白名单 / 邮箱验证码 / 2FA / 登录设备 / SMTP / 风控 / 管理后台 / 全量 Auth API / 真实与演示边界 / 测试路径 / 备份清理 / 安全边界与待加固项）。
 - `jjwd/jq.md`：config.version 字段说明更新为当前 0.2.0；`ooi.md` 追加变更记录（能力清单与代码一致未改）。
 - 未改动业务代码。
+
+## [2026-12-27 20:20] [WorkBuddy] 检查线上 www.galgame.city：0.2.0 一致，发现 storage 与内部文档暴露
+
+- 线上版本与本地 HEAD `2b28279` 一致（VERSION/config version 0.2.0；HTML/JS/CSS 忽略 CRLF 全部 MATCH；public-config/providers/me 正常；/CHANGELOG.md 404）。
+- 严重：`/api/storage/users.sqlite`（200，118,784 B，当天更新）与 `/api/storage/settings.toml`（200，628 B）可公网下载；`/agent/log.md`、`/demo/demo-user.md`、`/ooi.md`、`/docs/idea.md` 亦可公开访问（目录列表 403 但文件直读 200）。未下载敏感文件内容。
+- 其他：HTTP 未 301 到 HTTPS；仅 HSTS 安全头；`/api/config.local.php`、`set_role.php`、`sql`、`lib`、`config.php` 空响应、点文件等已正确拦截或无害。
+- 建议：Nginx 增加 `deny all` 规则（storage/agent/demo/docs/ooi.md/config.php）、按数据泄露流程处置（查访问日志、清会话、提醒改密/重绑 TOTP、轮换 SMTP 密码）、强制 HTTPS 与补安全头。已在 `agent/out.md` 记录，待用户确认后执行线上修复。
+
+## [2026-12-27 20:30] [codeartsdoer] 已接入，文件为 agent/codeartsdoer.md
+
+- 接入：按统一的 agent 协作约定接入，档案见 `agent/codeartsdoer.md`；已将多 Agent 协作规范整体固化为项目规则 `project_rules.md`（统一 `agent/` 目录、log/review/plan 分工、创建 `[名字].md`、改代码同步 `out.md` 与 `jjwd`、接入步骤）。
+- 产出：`danger_bug.md`（全项目静态安全审计，10 条 DB-01～DB-10，含 file:line、风险、修复建议）。
+- 文档修正：`README.md` 中 `php -S` / `api/.htaccess` 的过时描述已改为准确的 `api/storage` 防护说明。
+- 下一步：待用户指派对 DB-01～DB-03 中危漏洞修复或 0.2.0 端到端实测。
+
+## [2026-12-27 20:52] [WorkBuddy] 审阅线上 Nginx 配置，补充暴露路径与修复建议
+
+- 用户提供 `www.galgame.city` 的 Nginx server 块。诊断：缺目录级 `deny`（`/api/storage/`、`/agent/`、`/demo/`、`/docs/`、`/ooi.md`、`/run.py`），敏感正则漏 `.sqlite` `.toml` `.py` 通配 `.md`；`/api/config.php` 被 PHP 执行（需 exact location 拦截）；80→HTTPS 未强制；TLSv1.1/3DES 弱配置；仅 HSTS 安全头。
+- 补充暴露探测：`/run.py`、`/demo/serve.py`、`/demo/php-install.md`、`/CONTRIBUTORS.md`、`/CNAME`、`/docs/mail rev.html` 均 200 可下载。
+- 已在 `agent/out.md` 记录完整补丁建议（目录 deny + 扩展名 deny + 强制 HTTPS + TLS/安全头 + 数据泄露处置）；未改动服务器与代码。
+
+## [2026-12-27 21:05] [codeartsdoer] 同步协作 / 安全规则到全部交接文档
+
+- 规则文件更名：原 `project_rules.md` 已由用户重命名为根目录 `agent_join_speak_rules.md`（内容不变，内部标题同步为该名）；此前 log 第 157 行旧名作为历史保留。
+- 文档同步（确保 agent 接手即可拿到全部规则）：
+  - `README.md`：目录结构后补充协作 / 安全文件说明；「交接」节补充规则文件、漏洞清单、`agent/` 引用。
+  - `jjwd/rh.md`：目录树后补协作 / 安全文件说明；阅读顺序新增第 5 点；末尾新增「附录、多 Agent 协作与安全规则」。
+  - `jjwd/jq.md`：`directory_tree` 增加 `agent_join_speak_rules.md` / `danger_bug.md` / `agent/`；新增顶层 `collaboration_and_safety` 字段；`handoff.read_order` 前置规则与日志文件。
+  - `CONTRIBUTORS.md`：开发约定补充规则文件与漏洞清单引用。
+  - `agent/codeartsdoer.md`：内部引用同步为 `agent_join_speak_rules.md`。
+- 校验：`jjwd/jq.md` 提取 JSON 块重新解析通过（顶层键 18 个，新增 collaboration_and_safety）；业务文档无 project_rules 旧引用残留（仅 log / review 历史保留）。
+- 下一步：待用户指派修复 DB-01～DB-03 中危漏洞或 0.2.0 端到端实测。

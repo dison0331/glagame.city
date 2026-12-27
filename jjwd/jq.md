@@ -75,6 +75,9 @@
     "demo/php-install.md": "PHP 安装与运行指南",
     "demo/demo-user.md": "用户账号与登录策略说明",
     "ooi.md": "无后端能力清单（前端已接/待接的功能、建议接口契约与优先级）",
+    "agent_join_speak_rules.md": "多 Agent 协作规则（统一 agent/ 目录、log/review/plan/out 分工、各 agent 接入步骤）",
+    "danger_bug.md": "安全漏洞清单（已知未修复，DB-01～DB-10，含位置/风险/修复建议）",
+    "agent/": "多 agent 协作档案（log.md 共享日志 / review.md / plan.md / out.md / 各 agent [名字].md）",
     "assets/css/style.css": "结构样式（布局/尺寸/动效/排版，颜色用 var）",
     "assets/css/theme-dark.css": "暗色主题变量（兼 :root 兜底）",
     "assets/css/theme-light.css": "亮色主题变量（暖米黄底 + 蓝紫主色）",
@@ -379,8 +382,17 @@
     "docs/ 为需求来源，修改需求请同步本文件与 README。"
   ],
 
+  "collaboration_and_safety": {
+    "rules_file": "agent_join_speak_rules.md",
+    "agent_dir": "agent/（log.md 共享日志、review.md 评审、plan.md 计划、out.md 进度、各 agent [名字].md 档案）",
+    "read_first": ["agent_join_speak_rules.md（协作规则）", "agent/log.md（协作现状）"],
+    "on_code_change": "进度追加到 agent/out.md，并同步 jjwd/rh.md、jjwd/jq.md",
+    "new_agent_steps": ["读 agent/log.md", "创建 agent/[名字].md", "在 agent/log.md 末尾追加「[你的名称] 已接入」并简述负责事项"],
+    "danger_bug_file": "danger_bug.md（DB-01～DB-10，已知未修复安全漏洞；改认证/2FA/OIDC/邮件/存储代码前必读）"
+  },
+
   "handoff": {
-    "read_order": ["README.md", "jjwd/rh.md", "jjwd/jq.md（本文件）", "api/README.md", "ooi.md", "docs/main-index.md"],
+    "read_order": ["agent_join_speak_rules.md", "agent/log.md", "README.md", "jjwd/rh.md", "jjwd/jq.md（本文件）", "api/README.md", "ooi.md", "danger_bug.md", "docs/main-index.md"],
     "human_version": "jjwd/rh.md",
     "machine_version": "jjwd/jq.md",
     "verification": "PHP 后端：php -S 127.0.0.1:8000 或 python run.py 菜单 2，后访问 http://127.0.0.1:8000/ 检查注册→自动登录→/uc 显示真实资料→退出→邮箱/用户名/UUID 登录；静态预览用 python demo/serve.py（不执行 PHP）"
