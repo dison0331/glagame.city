@@ -216,3 +216,9 @@
 
 - `danger_bug.md`：DB-09 状态改为「暂存」（第 3 点已随 DB-02 修复；剩余 setUser 未缓存 2FA 字段、登录页 2FA 过期/超限未切回登录步骤暂不改动）；DB-10 状态改为「不预置修复」（需 Nginx 配置 deny /api/storage/ 等，属部署运维项）；两节详情补充处理决定，顶部状态说明同步。
 - `agent/workbuddy.md` 第五节同步；未改动业务代码。
+
+## [2026-12-27 22:20] [WorkBuddy] PR #6 已合并，分支已清理
+
+- PR #6（`fix/security-bugs` → `main`）已合并：合并提交 `8791b0b Merge pull request #6: 修复 0.2.0 安全审计问题（DB-01/02/04/05/06/07/08）`；此前网页解决 `agent/log.md` 冲突的合并提交为 `b7f5208`（保留两侧记录）。
+- 远程 `fix/security-bugs` 已删除；本地旧分支已 `git branch -d` 删除（原位置 `0c37461`），`git fetch --prune` 已清理远程追踪引用；当前本地仅 `main`，工作区干净。
+- 后续：线上部署需按要求配置 `site.base_url`（DB-04 部署项）与 Nginx `/api/storage/` 等敏感路径 deny（DB-10）；P2/P3 与 M2/M3 待排期。
