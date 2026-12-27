@@ -1,0 +1,81 @@
+name: 安全漏洞报告
+description: 报告可能的安全问题（提交前请先查阅 danger_bug.md；请勿公开真实凭据与敏感数据）
+title: "[Security] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **请注意**
+        > - 提交前请先查阅根目录 `danger_bug.md` 的已登记项（DB-01 ~ DB-10），已修复 / 已延期条目无需重复提交。
+        > - **不要**在公开 Issue 中粘贴真实密码、Cookie、Session、TOTP 密钥、`api/storage/` 数据或线上真实用户信息。
+        > - 如漏洞可被直接利用，建议只描述影响与复现思路，敏感细节请与维护者私下沟通。
+
+  - type: input
+    id: known_id
+    attributes:
+      label: 对应已知条目（如适用）
+      description: 已登记条目请填编号；新问题留空
+      placeholder: 例如：DB-03
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 影响等级（自评）
+      options:
+        - 严重：可导致数据泄露 / 权限提升 / 账号接管
+        - 中：需特定条件利用 / 影响部分功能
+        - 低：信息泄露有限 / 边缘场景
+        - 不确定
+    validations:
+      required: true
+
+  - type: input
+    id: location
+    attributes:
+      label: 涉及位置
+      description: 文件路径、接口路径或页面路由，尽量精确
+      placeholder: 例如：api/auth/login.php:29 或 /uc/?view=profile
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述与影响
+      description: 漏洞原理、可能影响范围与利用前提（请脱敏）
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤 / 验证思路
+      description: 给出脱敏后的复现步骤或 PoC 思路，不要包含真实凭据或敏感数据
+      placeholder: |
+        1. 使用普通账号登录……
+        2. 请求 ……
+        3. 观察到 ……
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: 版本 / 环境（选填）
+      placeholder: 例如：VERSION 0.2.0 / main 3b13748 / PHP 8.4 / SQLite
+
+  - type: textarea
+    id: fix
+    attributes:
+      label: 修复建议（选填）
+      description: 你建议如何修复或加固？
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已查阅 danger_bug.md，未发现相同已登记项（或已在「对应已知条目」注明编号）
+          required: true
+        - label: 内容已脱敏，不含真实凭据、Cookie、密钥、用户隐私数据或可直接利用的线上攻击细节
+          required: true

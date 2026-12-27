@@ -18,6 +18,10 @@
 - **DB-09**：暂存——第 3 点已随 DB-02 修复（取消 TOTP 调用后端清理）；剩余两点（`setUser` 未缓存 2FA 字段、登录页 2FA 过期/超限未切回登录步骤）暂不改动，留待后续迭代。
 - **DB-10**：不预置修复（Nginx 配置项）——需在站点 Nginx 配置中拒绝 `/api/storage/` 等敏感路径，仓库侧保留 `.htaccess` 与 0600 权限。
 
+### 仓库与协作
+
+- 新增 GitHub Issue 表单模板（`.github/ISSUE_TEMPLATE/`）：功能建议（`feature_request.yml`）、游戏数据纠错 / 补充收录（`game_data.yml`）、安全漏洞报告（`security_report.yml`）、文档问题（`documentation.yml`）、使用 / 部署咨询（`question.yml`），以及模板选择配置 `config.yml`（关闭空白 Issue，附文档与已知漏洞清单入口）；原有 Bug 模板保留。
+
 ## [0.2.0] - 2026-12-26
 
 ### 新增（安全能力与后台风控）

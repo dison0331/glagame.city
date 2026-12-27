@@ -1,0 +1,55 @@
+name: 使用 / 部署咨询
+description: 本地运行、PHP 环境、部署或功能使用上的问题
+title: "[Question] "
+labels:
+  - question
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提问前建议先查阅 [README.md](https://github.com/dison0331/glagame.city/blob/main/README.md)、[demo/php-install.md](https://github.com/dison0331/glagame.city/blob/main/demo/php-install.md)、[demo/demo-user.md](https://github.com/dison0331/glagame.city/blob/main/demo/demo-user.md) 与 [api/README.md](https://github.com/dison0331/glagame.city/blob/main/api/README.md)，并搜索已有 Issue。
+
+  - type: textarea
+    id: question
+    attributes:
+      label: 你的问题
+      description: 请尽量描述清楚现象、期望结果与已尝试的方法
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及领域
+      options:
+        - 本地运行 / 开发助手 run.py
+        - 注册 / 登录 / 2FA / 风控
+        - 用户中心 /uc
+        - 管理后台 /console
+        - 数据库（SQLite / MySQL）
+        - SMTP / 邮箱验证码
+        - OIDC 接入
+        - 部署 / Nginx / 宝塔
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: 已尝试的方法 / 相关日志（选填）
+      description: 请对日志中的密码、Cookie、密钥、服务器敏感路径等信息脱敏
+
+  - type: input
+    id: env
+    attributes:
+      label: 环境信息（选填）
+      placeholder: 例如：VERSION 0.2.0 / Windows 11 / PHP 8.4 / SQLite
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已阅读 README 与相关文档，并搜索过已有 Issue
+          required: true

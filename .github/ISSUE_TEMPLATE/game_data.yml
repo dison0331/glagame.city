@@ -1,0 +1,80 @@
+name: 游戏数据纠错 / 补充收录
+description: 反馈游戏信息错误、封面 / 链接失效，或建议补充新的 Galgame 收录
+title: "[Data] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        游戏数据位于 `data/hot.json`（首页热门）与 `data/all.json`（全部游戏），每条固定 5 个字符串字段：`name` / `img` / `author` / `desc` / `link`。
+        数据变更需经维护者审核后写入 `data/*.json`，也可以直接提交 PR。
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 反馈类型
+      options:
+        - 现有条目信息纠错
+        - 封面 / 链接失效
+        - 补充新游戏收录
+        - 删除 / 下架条目
+        - 其他
+    validations:
+      required: true
+
+  - type: input
+    id: game_name
+    attributes:
+      label: 游戏名称
+      description: 现有条目的 name，或希望新增收录的游戏名
+      placeholder: 例如：雾港夜航
+    validations:
+      required: true
+
+  - type: dropdown
+    id: file
+    attributes:
+      label: 涉及数据文件
+      options:
+        - 不确定
+        - data/all.json（全部游戏）
+        - data/hot.json（热门游戏）
+        - 两个文件都涉及
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 当前内容 / 问题描述
+      description: 现有字段哪里不对，或封面 / 链接如何失效？
+      placeholder: 例如：data/all.json 中该条目作者写错；或 img 链接返回 404……
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 建议内容
+      description: 请按 5 个字段给出正确信息；新增收录请尽量填写完整
+      placeholder: |
+        name: ...
+        img: ...
+        author: ...
+        desc: ...
+        link: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: source
+    attributes:
+      label: 来源 / 依据（选填）
+      description: 官网、商店页或其他可核对来源
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已确认提供的信息合法合规、不包含侵权或违法内容，并尽可能给出可核对的来源
+          required: true
+        - label: 我已知晓数据变更由维护者审核后写入（或通过 PR 提交）
+          required: true

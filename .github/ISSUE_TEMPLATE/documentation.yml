@@ -1,0 +1,50 @@
+name: 文档问题
+description: 报告文档错误、过时内容、缺失说明或提出补充建议
+title: "[Docs] "
+labels:
+  - documentation
+body:
+  - type: input
+    id: doc_path
+    attributes:
+      label: 涉及文档 / 文件
+      description: 相对路径即可
+      placeholder: 例如：README.md、jjwd/rh.md、api/README.md、demo/demo-user.md
+    validations:
+      required: true
+
+  - type: dropdown
+    id: doc_type
+    attributes:
+      label: 问题类型
+      options:
+        - 内容错误 / 与代码不一致
+        - 内容过时
+        - 缺少说明
+        - 表述 / 错别字
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: detail
+    attributes:
+      label: 问题描述
+      description: 哪里有问题？请尽量附上文档当前说法与依据（代码位置 / 实际表现 / 对应版本）
+      placeholder: 例如：文档第 N 节写着……，但代码实际行为是……
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 修改建议（选填）
+      description: 你希望改成什么样？也可以直接提交 PR
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索过现有 Issue，未发现重复问题
+          required: true

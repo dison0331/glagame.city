@@ -222,3 +222,8 @@
 - PR #6（`fix/security-bugs` → `main`）已合并：合并提交 `8791b0b Merge pull request #6: 修复 0.2.0 安全审计问题（DB-01/02/04/05/06/07/08）`；此前网页解决 `agent/log.md` 冲突的合并提交为 `b7f5208`（保留两侧记录）。
 - 远程 `fix/security-bugs` 已删除；本地旧分支已 `git branch -d` 删除（原位置 `0c37461`），`git fetch --prune` 已清理远程追踪引用；当前本地仅 `main`，工作区干净。
 - 后续：线上部署需按要求配置 `site.base_url`（DB-04 部署项）与 Nginx `/api/storage/` 等敏感路径 deny（DB-10）；P2/P3 与 M2/M3 待排期。
+
+## [2026-12-27 22:46] [WorkBuddy] 新增 GitHub Issue 模板
+
+- 保留原有 `bug-report---漏洞报告.md`，新增 `.github/ISSUE_TEMPLATE/` 下 5 个 YAML 表单（功能建议 / 游戏数据纠错 / 安全漏洞 / 文档问题 / 使用咨询）与 `config.yml`（禁用空白 Issue，附 README、demo-user、php-install、danger_bug 链接）。
+- 结构自检通过；同步 `CHANGELOG.md`（Unreleased「仓库与协作」）与 `CONTRIBUTORS.md` Issue 模板指引；未提交 Git。

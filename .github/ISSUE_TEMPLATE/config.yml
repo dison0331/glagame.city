@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用与部署文档（README）
+    url: https://github.com/dison0331/glagame.city/blob/main/README.md
+    about: 本地运行、目录结构、版本规范与后端说明
+  - name: 用户账号与登录策略
+    url: https://github.com/dison0331/glagame.city/blob/main/demo/demo-user.md
+    about: 注册、登录、2FA、登录设备、风控与测试数据清理
+  - name: PHP 安装与环境检测
+    url: https://github.com/dison0331/glagame.city/blob/main/demo/php-install.md
+    about: Windows / macOS / Linux 安装 PHP 7.4+，以及本地启动方式
+  - name: 已知安全漏洞清单
+    url: https://github.com/dison0331/glagame.city/blob/main/danger_bug.md
+    about: 提交安全漏洞前请先核对是否已登记（DB-01 ~ DB-10）
