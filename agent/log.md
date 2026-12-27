@@ -176,3 +176,7 @@
   - `agent/codeartsdoer.md`：内部引用同步为 `agent_join_speak_rules.md`。
 - 校验：`jjwd/jq.md` 提取 JSON 块重新解析通过（顶层键 18 个，新增 collaboration_and_safety）；业务文档无 project_rules 旧引用残留（仅 log / review 历史保留）。
 - 下一步：待用户指派修复 DB-01～DB-03 中危漏洞或 0.2.0 端到端实测。
+
+## [2026-12-27 21:05] [usser] 创建分支 fix/security-bugs ，用于修复安全漏洞
+- 分支 `fix/security-bugs` 已创建，用于修复安全漏洞。
+- 下一步：待逐步对 DB-01～DB-03 中危漏洞 和其他漏洞 修复。
