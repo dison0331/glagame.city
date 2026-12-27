@@ -90,7 +90,7 @@ python -m http.server 8000
 
 **自动热重载**：使用 `demo/serve.py` 时，修改 `html/css/js/json` 或图片等文件并保存后，浏览器会自动刷新，无需手动 F5。关闭热重载：`python demo/serve.py --no-reload`；换端口：`python demo/serve.py 8080`。
 
-**PHP 内置服务器**：`php -S` 会自动拒绝 `/api/storage/` 访问（见 `api/.htaccess`），但生产部署需在 Nginx/Apache 中配置拒绝。
+**PHP 内置服务器**：`php -S` **不读取 `.htaccess`**，不会自动拒绝 `/api/storage/` 访问，仅限本机开发使用，切勿用于公网。生产部署需在 Web 服务器层拒绝 `/api/storage/`：Apache 已随附 `api/storage/.htaccess`（`Require all denied`）；Nginx 需手动添加 `location ^~ /api/storage/ { deny all; }`。
 
 **php 7.4+**：主站前端无需 PHP，但注册/登录等后端接口需要 PHP 7.4+（`api/` 目录必须可被 PHP 执行）。
 
