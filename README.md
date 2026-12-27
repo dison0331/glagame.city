@@ -21,6 +21,7 @@
 ├── CHANGELOG.md            # 更新日志
 ├── CONTRIBUTORS.md         # 贡献者名单与贡献指南
 ├── ooi.md                  # 无后端能力清单（待后端接口的功能、前端现状与建议契约）
+├── .github/ISSUE_TEMPLATE/ # GitHub Issue 模板（Bug 报告 / 功能建议 / 游戏数据纠错 / 安全漏洞 / 文档问题 / 使用咨询）
 ├── run.py                  # 本地开发助手（跨平台菜单 + 命令行参数 -N/-m：检查 PHP / 启动 PHP / 前端预览 / 查看与终止服务）
 ├── api/                    # PHP 7.4 后端（注册 / 登录 / 2FA / 风控 / 管理后台 / OIDC 预留）
 │   ├── README.md           # 后端部署、接口、安全配置与 OIDC 接入说明

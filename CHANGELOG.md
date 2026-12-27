@@ -20,7 +20,7 @@
 
 ### 仓库与协作
 
-- 新增 GitHub Issue 表单模板（`.github/ISSUE_TEMPLATE/`）：功能建议（`feature_request.yml`）、游戏数据纠错 / 补充收录（`game_data.yml`）、安全漏洞报告（`security_report.yml`）、文档问题（`documentation.yml`）、使用 / 部署咨询（`question.yml`），以及模板选择配置 `config.yml`（关闭空白 Issue，附文档与已知漏洞清单入口）；原有 Bug 模板保留。
+- 新增 GitHub Issue 表单模板（`.github/ISSUE_TEMPLATE/`）：Bug 报告（`bug_report.yml`，自动标签 `bug`）、功能建议（`feature_request.yml`）、游戏数据纠错 / 补充收录（`game_data.yml`）、安全漏洞报告（`security_report.yml`）、文档问题（`documentation.yml`）、使用 / 部署咨询（`question.yml`），以及模板选择配置 `config.yml`（关闭空白 Issue，附文档与已知漏洞清单入口）；原 Markdown 模板 `bug-report---漏洞报告.md` 已移除，全部模板统一为 YAML 表单。
 
 ## [0.2.0] - 2026-12-26
 

@@ -227,3 +227,13 @@
 
 - 保留原有 `bug-report---漏洞报告.md`，新增 `.github/ISSUE_TEMPLATE/` 下 5 个 YAML 表单（功能建议 / 游戏数据纠错 / 安全漏洞 / 文档问题 / 使用咨询）与 `config.yml`（禁用空白 Issue，附 README、demo-user、php-install、danger_bug 链接）。
 - 结构自检通过；同步 `CHANGELOG.md`（Unreleased「仓库与协作」）与 `CONTRIBUTORS.md` Issue 模板指引；未提交 Git。
+
+## [2026-12-27 22:59] [WorkBuddy] Issue 模板统一：Bug 报告改为 YAML 表单
+
+- 新增 `.github/ISSUE_TEMPLATE/bug_report.yml`（Bug 报告，label `bug`，含复现步骤/预期/实际/模块/环境/确认项），删除旧 `bug-report---漏洞报告.md`；全部模板统一为 YAML 表单。
+- 同步 `CHANGELOG.md`；YAML 解析校验通过。
+
+## [2026-12-27 23:05] [WorkBuddy] 同步 Bug 模板统一的提交文档与 README
+
+- 更新 `.workbuddy/issue-template-commit.md` 为第二批（Bug 报告改 YAML 表单）提交流程与提交说明；`README.md` 目录树补充 `.github/ISSUE_TEMPLATE/`；`CHANGELOG.md` 已由同批修改更新为 6 个 YAML 表单 + 移除旧 Markdown 模板。
+- 复查：7 个 `.yml` 经 PyYAML 解析通过（bug_report.yml `name: Bug 报告`、label `bug`）；模板内无 `.gitignore` 忽略文件引用；当前工作区待提交项为删除旧 `.md`、新增 `bug_report.yml`、修改 `CHANGELOG.md` / `README.md` / `agent/log.md`。
