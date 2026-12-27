@@ -252,7 +252,7 @@ function gc_update_user_two_factor(int $id, string $method, ?string $secret = nu
     $table = gc_table('users');
     $pdo = gc_db();
     if ($clearSecret) {
-        $stmt = $pdo->prepare("UPDATE {$table} SET two_factor_method = ?, totp_secret = NULL, updated_at = ? WHERE id = ?");
+        $stmt = $pdo->prepare("UPDATE {$table} SET two_factor_method = ?, totp_secret = NULL, totp_last_step = NULL, updated_at = ? WHERE id = ?");
         $stmt->execute([$method, gc_now(), $id]);
     } elseif ($secret !== null) {
         $stmt = $pdo->prepare("UPDATE {$table} SET two_factor_method = ?, totp_secret = ?, updated_at = ? WHERE id = ?");
@@ -262,6 +262,22 @@ function gc_update_user_two_factor(int $id, string $method, ?string $secret = nu
         $stmt->execute([$method, gc_now(), $id]);
     }
     return gc_find_user_by_id($id);
+}
+
+/**
+ * 消耗 TOTP 时间步（原子防重放）：仅当该时间步大于已记录时间步时更新成功。
+ * 并发提交同一验证码时只有一个请求能更新成功，其余返回 false。
+ *
+ * @return bool true=接受并记录；false=验证码已被使用（重放或更早时间步）
+ */
+function gc_totp_consume_step(int $userId, int $step): bool
+{
+    $table = gc_table('users');
+    $stmt = gc_db()->prepare(
+        "UPDATE {$table} SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)"
+    );
+    $stmt->execute([$step, $userId, $step]);
+    return $stmt->rowCount() > 0;
 }
 
 function gc_update_user_email_verified(int $id, bool $verified): void
@@ -393,7 +409,7 @@ function gc_login_session(array $row, ?int $deviceId = null): array
     session_regenerate_id(true);
     $_SESSION['uid'] = (int)$row['id'];
     $_SESSION['login_at'] = time();
-    unset($_SESSION['2fa']);
+    unset($_SESSION['2fa'], $_SESSION['gc_totp_pending']);
     $sessionRowId = gc_session_create((int)$row['id'], $deviceId);
     $_SESSION['usid'] = $sessionRowId;
     gc_touch_last_login((int)$row['id']);

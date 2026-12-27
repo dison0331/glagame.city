@@ -1470,12 +1470,12 @@
     var list = adminSettingsState.suffixes || [];
     setText('#suffixCount', list.length + ' 个');
     if (!list.length) {
-      wrap.appendChild(el('span', 'console-cell-sub', '当前未限制邮箱后缀（留空）'));
+      wrap.appendChild(el('span', 'console-cell-sub', '当前未配置邮箱后缀（至少添加一个；开放全部请填 *）'));
       return;
     }
     list.forEach(function (s) {
       var chip = el('span', 'console-suffix-chip');
-      chip.appendChild(el('span', '', s));
+      chip.appendChild(el('span', '', s === '*' ? '*（全部开放）' : s));
       var btn = el('button', '', '×');
       btn.type = 'button';
       btn.setAttribute('data-suffix-remove', s);
@@ -1563,6 +1563,10 @@
 
   function saveSuffixes(next) {
     showSettingsMsg('#suffixMsg', '');
+    if (!next || !next.length) {
+      showSettingsMsg('#suffixMsg', '邮箱后缀白名单不能为空；如需放开全部请填写 *（全部开放）');
+      return Promise.resolve();
+    }
     return adminApi('/api/admin/settings.php', {
       method: 'POST',
       body: { registration: { allowed_email_suffixes: next } }
@@ -1588,17 +1592,33 @@
           if (input) input.focus();
           return;
         }
+        if (raw === '*') {
+          if (adminSettingsState.suffixes.length === 1 && adminSettingsState.suffixes[0] === '*') {
+            showSettingsMsg('#suffixMsg', '当前已设置为全部开放（*）');
+            return;
+          }
+          saveSuffixes(['*']).then(function () {
+            if (input) input.value = '';
+          });
+          return;
+        }
         if (!/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(raw)) {
-          showSettingsMsg('#suffixMsg', '邮箱后缀格式不正确，例如 qq.com');
+          showSettingsMsg('#suffixMsg', '邮箱后缀格式不正确，例如 qq.com；全部开放请填 *');
           if (input) input.focus();
           return;
         }
-        if (adminSettingsState.suffixes.indexOf(raw) > -1) {
-          showSettingsMsg('#suffixMsg', '该后缀已在白名单中');
-          return;
+        var next;
+        if (adminSettingsState.suffixes.indexOf('*') > -1) {
+          // 当前为全部开放：添加具体后缀时替换为受限白名单
+          next = [raw];
+        } else {
+          if (adminSettingsState.suffixes.indexOf(raw) > -1) {
+            showSettingsMsg('#suffixMsg', '该后缀已在白名单中');
+            return;
+          }
+          next = adminSettingsState.suffixes.slice();
+          next.push(raw);
         }
-        var next = adminSettingsState.suffixes.slice();
-        next.push(raw);
         saveSuffixes(next).then(function () {
           if (input) input.value = '';
         });
@@ -1622,6 +1642,10 @@
         if (!btn) return;
         var s = btn.getAttribute('data-suffix-remove');
         var next = adminSettingsState.suffixes.filter(function (x) { return x !== s; });
+        if (!next.length) {
+          showSettingsMsg('#suffixMsg', '邮箱后缀白名单不能为空；如需放开全部请填写 *（全部开放）');
+          return;
+        }
         saveSuffixes(next);
       });
     }

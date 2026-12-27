@@ -167,6 +167,10 @@ function gc_normalize_suffix_list(array $list): array
         if ($s === '') {
             continue;
         }
+        if ($s === '*') {
+            // '*' 表示放开全部邮箱后缀，独占白名单
+            return ['*'];
+        }
         if (!preg_match('/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/', $s)) {
             continue;
         }
@@ -192,6 +196,11 @@ function gc_email_suffix_allowed(string $email): bool
     $settings = gc_settings_load();
     $suffixes = $settings['registration']['allowed_email_suffixes'] ?? [];
     if (!is_array($suffixes) || count($suffixes) === 0) {
+        // 白名单不允许为空（保存设置时已拦截）；此处兜底拒绝，避免误放开全部后缀
+        return false;
+    }
+    if (in_array('*', $suffixes, true)) {
+        // 管理后台显式填写 '*' 表示全开放
         return true;
     }
     $domain = gc_email_domain($email);

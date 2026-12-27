@@ -396,10 +396,10 @@
             <div class="console-settings-body">
               <div class="console-chip-list" id="suffixList"></div>
               <div class="console-inline-form">
-                <input class="field-input" id="suffixInput" type="text" placeholder="输入邮箱后缀，如 outlook.com" maxlength="100" />
+                <input class="field-input" id="suffixInput" type="text" placeholder="输入邮箱后缀（如 outlook.com），全开放填 *" maxlength="100" />
                 <button class="console-btn console-btn-ghost" id="suffixAddBtn" type="button">添加后缀</button>
               </div>
-              <p class="console-field-hint">普通注册仅允许白名单中的邮箱后缀；管理员在「用户管理」中创建的用户不受此限制。留空表示不限制后缀。</p>
+              <p class="console-field-hint">普通注册仅允许白名单中的邮箱后缀；管理员在「用户管理」中创建的用户不受此限制。白名单不允许为空；如需放开全部邮箱后缀请添加 <code>*</code>（全开放）。</p>
               <p class="field-error" id="suffixMsg" hidden></p>
             </div>
           </div>

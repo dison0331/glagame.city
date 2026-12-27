@@ -453,14 +453,31 @@
   }
 
   function initIdentity() {
+    var pwdInput = $('#uc2faPassword');
+    function takePassword() {
+      var pwd = pwdInput ? pwdInput.value : '';
+      if (!pwd) {
+        set2faMsg('请输入当前登录密码', false);
+        if (pwdInput) pwdInput.focus();
+        return '';
+      }
+      return pwd;
+    }
+    function clearPassword() {
+      if (pwdInput) pwdInput.value = '';
+    }
+
     var totpBtn = $('#uc2faTotpBtn');
     if (totpBtn) {
       totpBtn.addEventListener('click', function () {
         set2faMsg('');
         if (!window.Auth || !window.Auth.setupTotp) return;
+        var pwd = takePassword();
+        if (!pwd) return;
         totpBtn.disabled = true;
-        window.Auth.setupTotp().then(function (data) {
+        window.Auth.setupTotp(pwd).then(function (data) {
           totpBtn.disabled = false;
+          clearPassword();
           twoFactorState.setupSecret = data.secret || '';
           twoFactorState.setupUri = data.otpauth_uri || '';
           var secretEl = $('#ucTotpSecret');
@@ -501,11 +518,18 @@
           twoFactorState.setupUri = '';
           var setup = $('#ucTotpSetup');
           if (setup) setup.hidden = true;
+          clearPassword();
           loadTwoFactor();
           toast('已开启 2FA 随机码');
         }).catch(function (err) {
           confirmBtn.disabled = false;
           if (window.Auth && window.Auth.handleUnauthorized && window.Auth.handleUnauthorized(err)) return;
+          if (err && (err.code === 'totp_not_setup' || err.code === 'totp_disabled')) {
+            var setupEl = $('#ucTotpSetup');
+            if (setupEl) setupEl.hidden = true;
+            twoFactorState.setupSecret = '';
+            twoFactorState.setupUri = '';
+          }
           set2faMsg(err && err.message ? err.message : '验证失败', false);
         });
       });
@@ -516,7 +540,16 @@
       cancelBtn.addEventListener('click', function () {
         var setup = $('#ucTotpSetup');
         if (setup) setup.hidden = true;
+        var codeEl = $('#ucTotpCode');
+        if (codeEl) codeEl.value = '';
+        twoFactorState.setupSecret = '';
+        twoFactorState.setupUri = '';
+        clearPassword();
         set2faMsg('');
+        // 通知后端清理会话中的待确认密钥（失败也不影响：会话密钥会过期失效）
+        if (window.Auth && window.Auth.cancelTotpSetup) {
+          window.Auth.cancelTotpSetup().catch(function () { /* 忽略 */ });
+        }
       });
     }
 
@@ -538,9 +571,12 @@
       emailBtn.addEventListener('click', function () {
         set2faMsg('');
         if (!window.Auth || !window.Auth.enableEmailTwoFactor) return;
+        var pwd = takePassword();
+        if (!pwd) return;
         emailBtn.disabled = true;
-        window.Auth.enableEmailTwoFactor().then(function () {
+        window.Auth.enableEmailTwoFactor(pwd).then(function () {
           emailBtn.disabled = false;
+          clearPassword();
           loadTwoFactor();
           toast('已开启邮箱验证码二次验证');
         }).catch(function (err) {
@@ -555,11 +591,14 @@
     if (disableBtn) {
       disableBtn.addEventListener('click', function () {
         if (!window.Auth || !window.Auth.disableTwoFactor) return;
+        var pwd = takePassword();
+        if (!pwd) return;
         if (!window.confirm('确定关闭二级验证吗？关闭后新设备登录将不再需要二次验证。')) return;
         set2faMsg('');
         disableBtn.disabled = true;
-        window.Auth.disableTwoFactor().then(function () {
+        window.Auth.disableTwoFactor(pwd).then(function () {
           disableBtn.disabled = false;
+          clearPassword();
           loadTwoFactor();
           toast('已关闭二级验证');
         }).catch(function (err) {

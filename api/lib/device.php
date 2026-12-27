@@ -2,6 +2,8 @@
 /**
  * 登录设备与用户会话管理
  * - 设备 Cookie：gc_device（HttpOnly，1 年），数据库只存 sha256 哈希
+ *   值为「用户 ID → 设备 token」映射（v2.<base64url(JSON)>），同一浏览器多账号互不覆盖；
+ *   兼容旧版单个 64 位 token Cookie，命中后自动升级为映射格式
  * - 会话记录：gc_user_sessions（可撤销；移除设备 / 退出登录会撤销对应会话）
  * - two_factor_verified：该设备是否已通过二级验证（通过后下次登录免 2FA）
  */
@@ -12,15 +14,110 @@ if (!defined('GC_API')) {
     exit;
 }
 
+/** 单个浏览器 Cookie 最多保留的用户设备 token 数量 */
+const GC_DEVICE_COOKIE_MAX_USERS = 10;
+
 function gc_device_cookie_name(): string
 {
     return 'gc_device';
 }
 
-function gc_device_cookie_token(): string
+/**
+ * 读取 Cookie 中的多用户设备 token 映射 [userId => token]。
+ * - 新格式：v2.<base64url(JSON object {userId: token})>
+ * - 旧格式：单个 64 位十六进制 token，按其数据库归属转换为映射（不在此处写 Cookie）
+ */
+function gc_device_cookie_tokens(): array
 {
-    $token = (string)($_COOKIE[gc_device_cookie_name()] ?? '');
-    return preg_match('/^[a-f0-9]{64}$/', $token) ? $token : '';
+    $raw = trim((string)($_COOKIE[gc_device_cookie_name()] ?? ''));
+    if ($raw === '') {
+        return [];
+    }
+    if (preg_match('/^[a-f0-9]{64}$/', $raw)) {
+        $table = gc_table('login_devices');
+        $stmt = gc_db()->prepare("SELECT user_id FROM {$table} WHERE device_hash = ?");
+        $stmt->execute([gc_device_hash($raw)]);
+        $map = [];
+        foreach ($stmt->fetchAll() as $r) {
+            $uid = (int)($r['user_id'] ?? 0);
+            if ($uid > 0) {
+                $map[$uid] = $raw;
+            }
+        }
+        return $map;
+    }
+    if (strpos($raw, 'v2.') !== 0) {
+        return [];
+    }
+    $encoded = strtr(substr($raw, 3), '-_', '+/');
+    $pad = strlen($encoded) % 4;
+    if ($pad > 0) {
+        $encoded .= str_repeat('=', 4 - $pad);
+    }
+    $json = base64_decode($encoded, true);
+    if ($json === false || $json === '') {
+        return [];
+    }
+    $data = json_decode($json, true);
+    if (!is_array($data)) {
+        return [];
+    }
+    $map = [];
+    foreach ($data as $uid => $token) {
+        $uid = (int)$uid;
+        if ($uid <= 0 || !is_string($token) || !preg_match('/^[a-f0-9]{64}$/', $token)) {
+            continue;
+        }
+        $map[$uid] = $token;
+    }
+    return $map;
+}
+
+function gc_device_cookie_user_token(int $userId): string
+{
+    $tokens = gc_device_cookie_tokens();
+    return isset($tokens[$userId]) ? (string)$tokens[$userId] : '';
+}
+
+function gc_device_cookie_is_legacy(): bool
+{
+    $raw = trim((string)($_COOKIE[gc_device_cookie_name()] ?? ''));
+    return (bool)preg_match('/^[a-f0-9]{64}$/', $raw);
+}
+
+/**
+ * 写入多用户设备 token 映射 Cookie；超过数量上限时丢弃最早写入的条目
+ */
+function gc_device_write_cookie_tokens(array $tokens): void
+{
+    $clean = [];
+    foreach ($tokens as $uid => $token) {
+        $uid = (int)$uid;
+        if ($uid <= 0 || !is_string($token) || !preg_match('/^[a-f0-9]{64}$/', $token)) {
+            continue;
+        }
+        $clean[$uid] = $token;
+    }
+    while (count($clean) > GC_DEVICE_COOKIE_MAX_USERS) {
+        array_shift($clean);
+    }
+    if (!$clean) {
+        gc_device_clear_cookie();
+        return;
+    }
+    $json = json_encode((object)$clean);
+    $encoded = rtrim(strtr(base64_encode((string)$json), '+/', '-_'), '=');
+    gc_device_set_cookie('v2.' . $encoded, time() + 365 * 24 * 3600);
+}
+
+/**
+ * 仅移除指定用户的设备 token（保留同浏览器其他账号的映射）
+ */
+function gc_device_forget_user_token(int $userId): void
+{
+    $tokens = gc_device_cookie_tokens();
+    unset($tokens[$userId]);
+    gc_device_write_cookie_tokens($tokens);
 }
 
 function gc_device_hash(string $token): string
@@ -95,7 +192,7 @@ function gc_device_clear_cookie(): void
 
 function gc_device_find_by_token(int $userId): ?array
 {
-    $token = gc_device_cookie_token();
+    $token = gc_device_cookie_user_token($userId);
     if ($token === '') {
         return null;
     }
@@ -127,6 +224,7 @@ function gc_device_ensure(int $userId, bool $markTrusted = false): array
     $ua = gc_device_user_agent();
     $name = gc_device_name_from_ua($ua);
     $ip = gc_client_ip();
+    $tokens = gc_device_cookie_tokens();
     $row = gc_device_find_by_token($userId);
 
     if ($row) {
@@ -140,6 +238,10 @@ function gc_device_ensure(int $userId, bool $markTrusted = false): array
              WHERE id = ?"
         );
         $stmt->execute([$name, $ua, $ip, $verified, $now, $now, (int)$row['id']]);
+        // 旧版单账号 Cookie 首次命中后升级为多用户映射（保留原 token，不使旧设备失效）
+        if (gc_device_cookie_is_legacy()) {
+            gc_device_write_cookie_tokens($tokens);
+        }
         $fresh = gc_device_find_by_id($userId, (int)$row['id']);
         return $fresh ?: $row;
     }
@@ -154,7 +256,9 @@ function gc_device_ensure(int $userId, bool $markTrusted = false): array
     );
     $stmt->execute([$userId, $hash, $name, $ua, $ip, $verified, $now, $now, $now]);
     $id = (int)$pdo->lastInsertId();
-    gc_device_set_cookie($token, time() + 365 * 24 * 3600);
+    // 仅替换当前用户的 token，保留 Cookie 中其他账号的设备映射
+    $tokens[$userId] = $token;
+    gc_device_write_cookie_tokens($tokens);
     $fresh = gc_device_find_by_id($userId, $id);
     return $fresh ?: [
         'id' => $id,
@@ -334,7 +438,7 @@ function gc_device_remove(int $userId, int $deviceId, int $currentDeviceId = 0):
     $stmt = gc_db()->prepare("DELETE FROM {$table} WHERE id = ? AND user_id = ?");
     $stmt->execute([$deviceId, $userId]);
     if ($wasCurrent) {
-        gc_device_clear_cookie();
+        gc_device_forget_user_token($userId);
     }
     gc_risk_log(
         'device_removed',

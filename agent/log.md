@@ -177,6 +177,42 @@
 - 校验：`jjwd/jq.md` 提取 JSON 块重新解析通过（顶层键 18 个，新增 collaboration_and_safety）；业务文档无 project_rules 旧引用残留（仅 log / review 历史保留）。
 - 下一步：待用户指派修复 DB-01～DB-03 中危漏洞或 0.2.0 端到端实测。
 
+
 ## [2026-12-27 21:05] [usser] 创建分支 fix/security-bugs ，用于修复安全漏洞
+
 - 分支 `fix/security-bugs` 已创建，用于修复安全漏洞。
 - 下一步：待逐步对 DB-01～DB-03 中危漏洞 和其他漏洞 修复。
+
+## [2026-12-27 21:25] [WorkBuddy] fix/security-bugs：修复 DB-02、DB-04 并通过本地回归
+
+- DB-02：`api/auth/two_factor.php` 启用/切换/关闭 2FA 前校验 `body.password`（password_required / invalid_password + two_factor_reauth_failed 风控日志）；TOTP 待确认密钥改存 `$_SESSION['gc_totp_pending']`（600s），confirm 后落库；新增 `cancel_totp`；已启用 TOTP 拒绝覆盖（409）；`api/lib/auth.php` 登录时清理 pending。
+- 前端：`assets/js/auth.js`（setupTotp(password)/enableEmailTwoFactor(password)/disableTwoFactor(password)/cancelTotpSetup）、`uc/index.html`（#uc2faPassword）、`assets/js/uc.js`（密码校验、取消清理、过期收起面板）、`assets/css/uc.css`。
+- DB-04：`docs/mail rev.html` 外链 CSS 改用 `{{site_url}}` 占位（不写死域名），`api/config.php` 补充 `site.base_url` 生产配置说明。
+- 验证：php -l / node --check 通过；jq.md JSON 解析通过；CLI 渲染模板域名替换正确；本地 8139 实测 DB-02 全部场景通过；测试 DB 与临时文件已清理。
+- 文档：danger_bug.md 更新状态与修复记录、api/README.md、demo/demo-user.md、jjwd/rh.md、jjwd/jq.md、CHANGELOG.md（Unreleased）。未提交。
+
+## [2026-12-27 21:33] [WorkBuddy] fix/security-bugs：修复 DB-01（登录 IP 封禁检查移到密码校验前）
+
+- `api/auth/login.php`：非管理员账号（含不存在账号）在 password_verify 前执行 `gc_require_ip_allowed()`，被封 IP 统一 403 ip_blocked（无 401/403 密码探测差异、不暴露账号存在性）；管理员豁免以允许封禁 IP 下登录解封。
+- 验证：本地 8141 实测封禁中普通用户错/对密码与不存在账号均 403 ip_blocked，管理员错密码 401 / 正确密码 200；解封后普通用户 401/200 正常；风控日志符合预期；测试 DB 已清理，服务已停。
+- 文档：danger_bug.md（DB-01 已修复 + 修复记录）、api/README.md、demo/demo-user.md、jjwd/rh.md、jjwd/jq.md、CHANGELOG.md、agent/out.md、agent/workbuddy.md。未提交。
+
+## [2026-12-27 21:45] [WorkBuddy] DB-03 标记暂不处理；fix/security-bugs 修复 DB-05（TOTP 防重放）
+
+- DB-03：danger_bug.md 标记「暂不处理（延期）」，详情补充处理决定（OIDC 默认关闭，开启前需加固）；demo 文档 OIDC 说明同步。
+- DB-05：`totp.php` 新增 `gc_totp_verify_step()`；`auth.php` 新增 `gc_totp_consume_step()` 原子更新 `gc_users.totp_last_step`（`clearSecret` 时重置）；`two_factor_login.php` 登录 TOTP 重放返回 400 `code_replayed` 并记 `two_factor_failed(reason=replayed)`；`two_factor.php` confirm_totp 同样消耗时间步；`db.php` 与 SQL schema 增加 `totp_last_step` 并自动迁移旧表。
+- 验证：本地 8143 以旧版表触发自动迁移；confirm 后记录时间步；同码/更早步重放 400 code_replayed；下一时间步 200 且 last_step 递增；disable 重置字段；测试 DB 与临时文件已清理、服务已停。
+- 文档：danger_bug.md、api/README.md、demo/demo-user.md、jjwd/rh.md、jjwd/jq.md、CHANGELOG.md、agent/out.md、agent/workbuddy.md。未提交。
+
+## [2026-12-27 21:56] [WorkBuddy] fix/security-bugs：修复 DB-06 / DB-07 / DB-08 并通过本地回归
+
+- DB-06：`api/lib/device.php` 设备 Cookie 改多用户映射 v2（最多 10 账号，兼容旧版单 token 自动升级）；移除当前设备仅移除当前账号 token。
+- DB-07：`settings.php` 支持 `*` 全开放且空列表默认拒绝；`admin.php` 保存空白名单 400 提示填 `*`；console 设置页支持 `*`、禁止空列表并处理与具体后缀切换。
+- DB-08：`admin.php` 管理员变更改为 SQLite BEGIN IMMEDIATE / MySQL FOR UPDATE 事务，新增审计日志 admin_user_updated。
+- 验证：本地 8145 全流程通过（Cookie 映射 [4,5]、旧 Cookie 升级、移除仅删当前账号、A 切 B 后仍免 2FA；白名单空拒绝/* 全开放/规范化/限制生效；角色状态变更审计/自降自禁/最后管理员 last_admin）；测试 DB/settings.toml/临时文件清理完毕，服务停止。
+- 文档：danger_bug.md、api/README.md、demo/demo-user.md、jjwd/rh.md、jjwd/jq.md、CHANGELOG.md、agent/out.md、agent/workbuddy.md。未提交。
+
+## [2026-12-27 22:03] [WorkBuddy] DB-09 标记暂存、DB-10 标记不预置修复（Nginx 配置项）
+
+- `danger_bug.md`：DB-09 状态改为「暂存」（第 3 点已随 DB-02 修复；剩余 setUser 未缓存 2FA 字段、登录页 2FA 过期/超限未切回登录步骤暂不改动）；DB-10 状态改为「不预置修复」（需 Nginx 配置 deny /api/storage/ 等，属部署运维项）；两节详情补充处理决定，顶部状态说明同步。
+- `agent/workbuddy.md` 第五节同步；未改动业务代码。

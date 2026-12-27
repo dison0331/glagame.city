@@ -848,6 +848,8 @@
 }
 .uc-tag.is-on { color: var(--success); }
 .uc-2fa-body { margin-top: 16px; display: flex; flex-direction: column; gap: 14px; }
+.uc-2fa-reauth { margin: 0; }
+.uc-2fa-reauth .field-input { padding: 10px 42px 10px 12px; font-size: 0.9rem; }
 .uc-2fa-options { display: flex; flex-direction: column; gap: 10px; }
 .uc-2fa-option {
   display: flex;
