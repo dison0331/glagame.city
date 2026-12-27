@@ -73,6 +73,7 @@ return [
 | `status` | `active`（默认）/ `disabled`（禁用后无法登录） |
 | `two_factor_method` | `none`（默认）/ `totp` / `email` |
 | `totp_secret` | TOTP Base32 密钥（启用随机码 2FA 时生成，关闭时清空） |
+| `totp_last_step` | 最近一次通过的 TOTP 时间步（防重放；关闭 / 清空 TOTP 密钥时重置） |
 
 - 登录框 `account` 支持 **邮箱 / 用户名 / UUID**，后端统一按不区分大小写匹配。
 - 密码规则（与 `/uc` 修改密码提示一致）：5–257 位，仅允许字母、数字与 `!@#$%^&*.?`。
@@ -211,6 +212,7 @@ return [
 
 - 用户可在 `/uc` →「身份认证」启用 TOTP 随机码（返回密钥与 `otpauth://` 链接，确认后生效）或邮箱验证码；关闭后清空 TOTP 密钥并重置所有设备信任。
 - 登录时若账号已启用 2FA 且当前设备未被信任：登录接口返回 `requires2fa`，前端展示二次验证表单；TOTP / 邮箱验证通过后设备标记 `two_factor_verified=1` 并建立会话。
+- TOTP 防重放：校验命中后以原子方式更新 `gc_users.totp_last_step`（仅接受更大的时间步）；同一时间步或更早时间步的验证码返回 400 `code_replayed` 并记风控日志 `two_factor_failed`（`reason=replayed`）；`confirm_totp` 确认时同样消耗当前时间步。
 - 受信任设备下次登录免 2FA；在 `/uc` →「登录设备」中移除设备会撤销该设备所有会话、删除设备记录并清除当前设备 Cookie（若移除的是当前设备），该设备下次登录需重新进行 2FA。
 - 设备记录保存设备名（按 UA 解析）、IP、最近活动与首次登录时间；历史设备在退出登录后仍保留展示，可随时移除。
 

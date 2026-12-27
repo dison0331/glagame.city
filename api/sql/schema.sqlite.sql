@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS gc_users (
   email_verified INTEGER NOT NULL DEFAULT 0,
   two_factor_method TEXT NOT NULL DEFAULT 'none',
   totp_secret TEXT,
+  totp_last_step INTEGER,
   last_login_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL

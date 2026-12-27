@@ -81,7 +81,11 @@ if ($attempts >= $maxAttempts) {
 
 if ($method === 'totp') {
     $secret = (string)($user['totp_secret'] ?? '');
-    if ($secret === '' || !preg_match('/^\d{6}$/', $code) || !gc_totp_verify($secret, $code)) {
+    $step = null;
+    if ($secret !== '' && preg_match('/^\d{6}$/', $code)) {
+        $step = gc_totp_verify_step($secret, $code);
+    }
+    if ($step === null) {
         $pending['attempts'] = $attempts + 1;
         $_SESSION['2fa'] = $pending;
         gc_risk_log('two_factor_failed', 'method=totp;attempts=' . $pending['attempts'], null, $userId);
@@ -90,6 +94,17 @@ if ($method === 'totp') {
             gc_fail('验证码错误次数过多，请重新登录', 400, 'too_many_attempts');
         }
         gc_fail('验证码错误', 400, 'invalid_code');
+    }
+    // 防重放：同一时间步（或更早时间步）的验证码只允许使用一次
+    if (!gc_totp_consume_step($userId, $step)) {
+        $pending['attempts'] = $attempts + 1;
+        $_SESSION['2fa'] = $pending;
+        gc_risk_log('two_factor_failed', 'method=totp;reason=replayed;attempts=' . $pending['attempts'], null, $userId);
+        if ($pending['attempts'] >= $maxAttempts) {
+            unset($_SESSION['2fa']);
+            gc_fail('验证码错误次数过多，请重新登录', 400, 'too_many_attempts');
+        }
+        gc_fail('该验证码已使用，请等待下一次动态码', 400, 'code_replayed');
     }
 } elseif ($method === 'email') {
     $email = (string)($user['email'] ?? '');

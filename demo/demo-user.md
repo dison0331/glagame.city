@@ -57,6 +57,7 @@
 2. 服务端校验 `password_hash` 与账号状态。若账号开启 2FA **且当前设备未被标记受信任**，返回 `{ requires2fa: true, method, email?, message }`（不建立登录会话）。
    - 前端切换为二次验证表单：TOTP 输入 6 位随机码；邮箱验证码可「发送验证码」（60s 重发倒计时）。
    - 提交 `POST /api/auth/two_factor_login.php`：`{ action: 'verify', code }` 或 `{ action: 'send_email' }`；通过后建立会话，设备标记 `two_factor_verified = 1`（受信任），下次同设备登录跳过 2FA。
+   - TOTP 验证码一次性使用：服务端记录 `gc_users.totp_last_step`，同一时间步或更早时间步的验证码返回 400 `code_replayed`；`confirm_totp` 确认时也会消耗当前时间步。
 3. 无需 2FA 时：校验通过后 `session_regenerate_id`，写入 HttpOnly + SameSite=Lax 的 `gc_session` 会话 Cookie，并记录 `gc_user_sessions`。
 4. 登录成功默认跳转：
    - `role === 'super_admin'` → `/console/`（自动规范为 `/console/?view=dashboard`）；
@@ -64,7 +65,7 @@
    - 若地址带 `?redirect=`，优先跳回该站内路径（`Auth.safeRedirect` 仅允许以 `/` 开头且非 `//`、`/\` 的站内地址；指向 `/login`、`/register` 时回退默认）。
    - 已登录访问 `/login`、`/register` 自动按角色 / `redirect` 跳转；登录 ↔ 注册互链保留 `?redirect=`。
 5. 管理员：`php api/tools/set_role.php <账号> super_admin`，或由现有管理员在 `/console` →「用户管理」切换角色 / 启用禁用 / 新增用户。后端保护：**不能降级或禁用当前登录管理员**；系统至少保留一个可用管理员。普通用户访问 `/console` 被送回 `/uc/`。
-6. OIDC（预留）：默认关闭；开启后登录页显示「使用 Halo 账号登录」。注意：当前 OIDC 回调直接建立会话、**尚未经过 2FA 判断**，账号已开 2FA 时经 Halo 登录会跳过二次验证（开启前请知悉，属于待加固项，见 `agent/out.md`）。
+6. OIDC（预留）：默认关闭；开启后登录页显示「使用 Halo 账号登录」。注意：当前 OIDC 回调直接建立会话、**尚未经过 2FA 判断**，账号已开 2FA 时经 Halo 登录会跳过二次验证（**暂不处理 / 延期**：OIDC 默认关闭，开启前需加固，见 `danger_bug.md` DB-03）。
 
 ---
 
@@ -254,7 +255,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 - `api/storage/` 禁止公网访问（Apache 用 `.htaccess`，Nginx 加 `location ^~ /api/storage/ { deny all; }`；`php -S` 不读取 `.htaccess`，仅限本机使用）；`settings.toml` 含明文 SMTP 密码，`users.sqlite` 含 TOTP 密钥，均不可提交 Git；`api/tools/set_role.php` 生产环境禁止 Web 访问（仅 CLI 执行）。
 - 写操作有同源校验（Origin / Sec-Fetch-Site）；密码永不明文存储（`password_hash`；注意 bcrypt 仅取前 72 字节，密码上限 257 为字符长度限制）。
 - 建议在 `api/config.local.php` 配置 `site.base_url`：邮件模板外链已改用 `{{site_url}}` 占位（不写死域名），实际域名由 `site.base_url` 决定；该值为空时仍会退化为按请求 `Host` 头推导，可能受 Host 注入影响。
-- **0.2.0 审视发现的待加固项**（详见 `danger_bug.md`；DB-01、DB-02 与 DB-04 已在 `fix/security-bugs` 修复，其余尚未改代码）：OIDC 回调未过 2FA；TOTP ±30s 窗口无防重放；邮箱后缀白名单清空即放开全部；多账号共用同一设备 Cookie 的信任覆盖；管理员角色变更无风控审计。
+- **0.2.0 审视发现的待加固项**（详见 `danger_bug.md`；DB-01 / DB-02 / DB-04 / DB-05 已在 `fix/security-bugs` 修复，DB-03 暂不处理，其余尚未改代码）：OIDC 回调未过 2FA（暂不处理 / 延期）；邮箱后缀白名单清空即放开全部；多账号共用同一设备 Cookie 的信任覆盖；管理员角色变更无风控审计。
 
 ---
 
@@ -264,7 +265,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 - 默认 `oidc.enabled = false`；在 `api/config.local.php` 填 `issuer / client_id / client_secret` 并开启后，登录页自动显示「使用 Halo 账号登录」。
 - 回调地址：`{站点地址}/api/oidc/callback.php`（Halo 中登记需完全一致）；Scope：`openid profile email`。
 - 外部身份按 `(provider, issuer, sub)` 存于 `gc_user_identities`，不按用户名 / 邮箱识别；`link_by_email` 默认关闭，`auto_create` 默认开启。
-- 当前 OIDC 回调直接建立会话、不检查 `two_factor_method`，已开 2FA 的账号经 Halo 登录会跳过二次验证（待加固）。
+- 当前 OIDC 回调直接建立会话、不检查 `two_factor_method`，已开 2FA 的账号经 Halo 登录会跳过二次验证（**暂不处理 / 延期**，见 `danger_bug.md` DB-03；开启 OIDC 前需补齐）。
 - 详细步骤见 `api/README.md`。
 
 ---

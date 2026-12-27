@@ -400,6 +400,7 @@ jjwd/                         交接文档（就是本目录）
 - 登录流程：`login.php` 密码验证通过后，若账号开启 2FA 且当前设备未标记受信任，则返回 `{ requires2fa: true, method, email?, message }`；前端展示二次验证表单，调用 `two_factor_login.php`（`verify` / `send_email`）。
 - 通过验证后：设备标记 `two_factor_verified = 1`（受信任），建立会话；下次同一设备登录跳过 2FA。开启 / 切换 2FA 时当前设备自动信任，其他设备信任会被重置。
 - 登录页 2FA 表单支持 TOTP 或邮箱验证码、邮箱重发（60s 倒计时）、返回登录；验证码错误会累加尝试次数并写 `two_factor_failed` 日志。
+- 防重放（DB-05）：TOTP 校验命中后以原子方式记录 `gc_users.totp_last_step`（仅接受更大的时间步）；同一时间步或更早时间步的验证码返回 400 `code_replayed`，累加尝试次数并写风控日志 `two_factor_failed`（detail 含 `reason=replayed`）；`confirm_totp` 确认时同样消耗当前时间步；关闭 / 清空 TOTP 密钥时重置该列。旧数据库首次请求会自动补列（`gc_db_ensure_column`）。
 
 ### 4. 登录设备与会话
 

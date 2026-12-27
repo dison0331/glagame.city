@@ -14,9 +14,9 @@
 |---|---|---|---|---|
 | DB-01 | 登录 IP 封禁检查位于密码校验之后（可探测密码） | 中 | `api/auth/login.php` | 已修复（fix/security-bugs，2026-12-27） |
 | DB-02 | 2FA 高危变更无二次确认 + 未确认 TOTP 密钥残留 | 中 | `api/auth/two_factor.php` | 已修复（fix/security-bugs，2026-12-27） |
-| DB-03 | OIDC 回调登录绕过 2FA | 中 | `api/oidc/callback.php:58-60` | 未修复 |
+| DB-03 | OIDC 回调登录绕过 2FA | 中 | `api/oidc/callback.php:58-60` | 暂不处理（延期，2026-12-27） |
 | DB-04 | 邮件模板域名与 CNAME 不符 + 站点地址依赖 Host 头 | 中 | `docs/mail rev.html`、`api/config.php`、`api/lib/bootstrap.php:68-77` | 已修复（fix/security-bugs，2026-12-27；生产需配置 `site.base_url`） |
-| DB-05 | TOTP 校验无防重放 | 低-中 | `api/lib/totp.php:75-90` | 未修复 |
+| DB-05 | TOTP 校验无防重放 | 低-中 | `api/lib/totp.php`、`api/lib/auth.php`、`api/auth/two_factor.php`、`api/auth/two_factor_login.php`、`api/lib/db.php` | 已修复（fix/security-bugs，2026-12-27） |
 | DB-06 | 全站单一设备 Cookie 导致多账号信任串扰 | 低 | `api/lib/device.php:15-24,122-171` | 未修复 |
 | DB-07 | 邮箱后缀白名单清空即放开全部后缀 | 低 | `api/lib/settings.php:190-208` | 未修复 |
 | DB-08 | 管理员角色/状态变更无审计、最后管理员检查非事务 | 低 | `api/lib/admin.php:155-167` | 未修复 |
@@ -49,6 +49,7 @@
 - **风险**：未像密码登录那样检查 `two_factor_method`；若开启 OIDC 且本地账号已启用 2FA，从 Halo 登录会跳过二次验证。
 - **影响**：2FA 保护在 OIDC 通道失效。
 - **修复建议**：OIDC 登录成功后复用与密码登录一致的 2FA 判定流程，未受信任设备需进入二次验证。
+- **处理决定（2026-12-27，fix/security-bugs）**：**暂不处理（延期）**。当前 OIDC 默认关闭（`oidc.enabled=false`）；开启 OIDC 前须按上述建议补齐 2FA 判定后再上线。
 
 ### DB-04 邮件模板域名与 CNAME 不符 + 站点地址依赖 Host 头（中）
 
@@ -143,3 +144,18 @@
 - `api/config.php`：补充 `site.base_url` 注释（生产务必在 `config.local.php` 或 `GC_BASE_URL` 配置，留空才退化为 Host 头推导）。
 - 回归验证：`GC_BASE_URL=https://mail-test.example` 渲染模板，输出链接为 `https://mail-test.example/assets/css/style.css`，输出中无 `www.galgame.city`、无残留占位符。
 - 运维待办：生产环境仍需在 `api/config.local.php` 设置 `site.base_url`（否则 Host 头退化逻辑仍在，属于部署配置项）。
+
+### DB-05 已修复
+
+- `api/lib/totp.php`：新增 `gc_totp_verify_step()`，校验成功时返回命中的时间步 `floor(timestamp / 30)`，失败返回 `null`；原 `gc_totp_verify()` 改为其布尔封装。
+- `api/lib/auth.php`：新增 `gc_totp_consume_step(int $userId, int $step)`，以原子条件更新 `UPDATE gc_users SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)` 记录已用时间步；并发提交同一验证码只有一个请求能成功。`gc_update_user_two_factor()` 在 `clearSecret=true`（关闭 2FA / 切换为邮箱）时同步重置 `totp_last_step = NULL`。
+- `api/auth/two_factor_login.php`：TOTP 登录校验改用 `gc_totp_verify_step()` + `gc_totp_consume_step()`；同一时间步或更早时间步返回 400 `code_replayed`（message「该验证码已使用，请等待下一次动态码」），累加尝试次数并写风控日志 `two_factor_failed`（detail 含 `reason=replayed`）。
+- `api/auth/two_factor.php`：`confirm_totp` 确认成功后同样消耗当前时间步，避免确认用过的验证码在同一时间窗内被立即用于登录；重放返回 400 `code_replayed`。
+- 数据库：`api/lib/db.php`（SQLite/MySQL 建表 + `gc_db_ensure_column` 旧表自动补列）、`api/sql/schema.sqlite.sql`、`api/sql/schema.mysql.sql` 均新增 `gc_users.totp_last_step`。
+- 回归验证（本地 PHP 8.4.29 内置服务器 8143 + curl，先构造无 `totp_last_step` 列的旧版 `gc_users` 表）：
+  - 首次请求自动迁移，`PRAGMA table_info(gc_users)` 出现 `totp_last_step`。
+  - `confirm_totp` 成功后数据库记录 `totp_last_step = 当前时间步`。
+  - 登录二次验证使用 confirm 同一时间步验证码 → 400 `code_replayed`；使用下一时间步验证码 → 200 登录成功且 `totp_last_step` 递增。
+  - 重放已用时间步 / 更早时间步验证码 → 400 `code_replayed`；风控日志记录 `two_factor_failed | method=totp;reason=replayed;attempts=N`。
+  - `disable` 后 `two_factor_method=none`、`totp_secret=NULL`、`totp_last_step=NULL`。
+  - 测试服务已停止、测试数据库与临时文件已清理。

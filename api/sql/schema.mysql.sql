@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS `gc_users` (
   `email_verified` TINYINT(1) NOT NULL DEFAULT 0,
   `two_factor_method` VARCHAR(16) NOT NULL DEFAULT 'none' COMMENT 'none | totp | email',
   `totp_secret` VARCHAR(64) NULL COMMENT 'TOTP Base32 密钥',
+  `totp_last_step` BIGINT NULL COMMENT '最近一次通过的 TOTP 时间步（防重放）',
   `last_login_at` DATETIME NULL,
   `created_at` DATETIME NOT NULL,
   `updated_at` DATETIME NOT NULL,

@@ -412,7 +412,7 @@
       "session": {"name": "gc_session", "lifetime": "7 天", "cookie": "HttpOnly + SameSite=Lax（HTTPS 自动 Secure）"}
     },
     "tables": {
-      "gc_users": ["id", "uuid(unique)", "username(unique, 小写)", "email(unique, 小写, 可空)", "password_hash(可空)", "display_name(可重复)", "description", "role(user|super_admin)", "status(active|disabled)", "email_verified", "two_factor_method(none|totp|email)", "totp_secret", "last_login_at", "created_at", "updated_at"],
+      "gc_users": ["id", "uuid(unique)", "username(unique, 小写)", "email(unique, 小写, 可空)", "password_hash(可空)", "display_name(可重复)", "description", "role(user|super_admin)", "status(active|disabled)", "email_verified", "two_factor_method(none|totp|email)", "totp_secret", "totp_last_step", "last_login_at", "created_at", "updated_at"],
       "gc_user_identities": ["id", "user_id", "provider", "issuer", "subject", "email", "created_at", "updated_at", "UNIQUE(provider, issuer, subject)"],
       "gc_email_codes": ["id", "email", "purpose(register|login_2fa)", "code_hash", "ip", "attempts", "expires_at", "used_at", "created_at"],
       "gc_login_devices": ["id", "user_id", "device_hash", "name", "user_agent", "ip", "two_factor_verified", "created_at", "last_seen_at", "last_login_at", "UNIQUE(user_id, device_hash)"],
@@ -431,7 +431,7 @@
       "POST /api/auth/register.php": "{ username, email, password, password2?, nickname?, code? } → 201 + user；受邮箱后缀白名单、邮箱验证码（SMTP 已配置且启用时）与 IP 风控限制",
       "POST /api/auth/login.php": "{ account, password } → user；2FA 开启且设备未受信任时返回 { requires2fa:true, method:'totp'|'email', email?, message }（account 可为邮箱/用户名/UUID）",
       "POST /api/auth/two_factor_login.php": "{ action:'verify'|'send_email', code? }；校验通过后信任设备并建立会话",
-      "GET/POST /api/auth/two_factor.php": "登录用户读取 / 修改 2FA：setup_totp / confirm_totp / cancel_totp / enable_email / disable；setup_totp / enable_email / disable 需 body.password（当前登录密码，缺失 password_required、错误 invalid_password 并记 two_factor_reauth_failed）；TOTP 待确认密钥存 $_SESSION['gc_totp_pending']（600s），confirm_totp 后落库，已启用 TOTP 时拒绝覆盖（409 totp_already_enabled）",
+      "GET/POST /api/auth/two_factor.php": "登录用户读取 / 修改 2FA：setup_totp / confirm_totp / cancel_totp / enable_email / disable；setup_totp / enable_email / disable 需 body.password（当前登录密码，缺失 password_required、错误 invalid_password 并记 two_factor_reauth_failed）；TOTP 待确认密钥存 $_SESSION['gc_totp_pending']（600s），confirm_totp 后落库并消耗当前时间步（防重放），已启用 TOTP 时拒绝覆盖（409 totp_already_enabled）",
       "GET/POST /api/auth/devices.php": "GET → { devices, currentDeviceId }；POST { action:'remove', id } 移除设备并撤销会话（当前设备返回 wasCurrent=true）",
       "POST /api/auth/email_code.php": "{ email, purpose:'register' } 发送注册验证码；受 IP 频控，超限 429 并自动临时封禁",
       "GET /api/auth/public-config.php": "公开配置：注册允许后缀、email_verification_required、smtp_configured、two_factor 可用性",
@@ -461,7 +461,7 @@
       "邮箱验证码：bcrypt 存储、10 分钟有效、最多 5 次尝试、新申请作废旧码；SMTP 使用 ssl/tls/none + AUTH LOGIN/PLAIN",
       "验证码按 IP 频控（默认 10 分钟 10 次），超限 429 + 自动临时封禁 30 分钟 + 风控日志上报",
       "IP 封禁拦截普通账号认证流程；管理员账号可在封禁 IP 下登录以解封；login.php 在密码校验前检查非管理员账号（含不存在账号）并统一返回 403 ip_blocked",
-      "2FA：TOTP（Base32 密钥、otpauth URI）与邮箱验证码；通过后设备信任标记（数据库存 sha256），新设备/被移除设备需重新 2FA",
+      "2FA：TOTP（Base32 密钥、otpauth URI）与邮箱验证码；通过后设备信任标记（数据库存 sha256），新设备/被移除设备需重新 2FA；TOTP 防重放：gc_users.totp_last_step 记录最近通过的时间步，同一/更早时间步返回 400 code_replayed 并记 two_factor_failed(reason=replayed)，confirm_totp 同样消耗时间步",
       "会话记录校验 session_id 哈希并滑动续期；移除当前设备立即失效并清 gc_device Cookie"
     ],
     "admin_bootstrap": "php api/tools/set_role.php <邮箱|用户名|UUID> super_admin（register 默认角色 user）；/console 用户管理可设置角色 / 启用禁用（不可自降自禁，至少保留一个可用管理员）",
@@ -518,11 +518,11 @@
     },
     "two_factor_auth": {
       "methods": ["totp", "email"],
-      "storage": {"gc_users.two_factor_method": "none|totp|email", "gc_users.totp_secret": "Base32 密钥"},
+      "storage": {"gc_users.two_factor_method": "none|totp|email", "gc_users.totp_secret": "Base32 密钥", "gc_users.totp_last_step": "最近一次通过的 TOTP 时间步（防重放，关闭/清空密钥时重置）"},
       "endpoints": {
         "POST /api/auth/login.php": "2FA 开启且设备未受信任 → { requires2fa:true, method, email?, message }",
         "POST /api/auth/two_factor_login.php": "{ action:'verify'|'send_email', code? }；verify 通过后设备标记受信任并建立会话；pending 状态存 $_SESSION['2fa']（600s）",
-        "GET/POST /api/auth/two_factor.php": "读取 / 设置 2FA：setup_totp / confirm_totp / cancel_totp / enable_email / disable；setup_totp / enable_email / disable 需当前登录密码（password）；待确认 TOTP 密钥存会话 600s，confirm_totp 后落库"
+        "GET/POST /api/auth/two_factor.php": "读取 / 设置 2FA：setup_totp / confirm_totp / cancel_totp / enable_email / disable；setup_totp / enable_email / disable 需当前登录密码（password）；待确认 TOTP 密钥存会话 600s，confirm_totp 后落库；confirm_totp 与登录 TOTP 校验通过后消耗时间步（gc_totp_consume_step），重放返回 400 code_replayed"
       },
       "trusted_device": "gc_login_devices.two_factor_verified=1；通过 2FA 或启用 2FA 时标记当前设备；重新启用/切换 2FA 重置其他设备；disable 重置全部设备",
       "libraries": ["api/lib/totp.php", "api/lib/device.php"]

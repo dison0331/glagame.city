@@ -72,21 +72,32 @@ function gc_totp_code(string $secret, ?int $timestamp = null, int $period = 30, 
     return str_pad((string)($value % $mod), $digits, '0', STR_PAD_LEFT);
 }
 
-function gc_totp_verify(string $secret, string $code, int $window = 1, ?int $timestamp = null): bool
+/**
+ * 校验 TOTP 并返回命中的时间步（floor(timestamp / period)），失败返回 null。
+ * 注意：本函数只做算法校验，不负责防重放；调用方通过后需用 gc_totp_consume_step() 记录时间步。
+ */
+function gc_totp_verify_step(string $secret, string $code, int $window = 1, ?int $timestamp = null): ?int
 {
     $secret = trim($secret);
     $code = preg_replace('/\s+/', '', trim($code));
     if ($secret === '' || !preg_match('/^\d{6}$/', $code)) {
-        return false;
+        return null;
     }
     $now = $timestamp !== null ? $timestamp : time();
+    $window = max(0, $window);
     for ($i = -$window; $i <= $window; $i++) {
-        $expected = gc_totp_code($secret, $now + $i * 30, 30, 6);
+        $ts = $now + $i * 30;
+        $expected = gc_totp_code($secret, $ts, 30, 6);
         if ($expected !== '' && hash_equals($expected, $code)) {
-            return true;
+            return (int)floor($ts / 30);
         }
     }
-    return false;
+    return null;
+}
+
+function gc_totp_verify(string $secret, string $code, int $window = 1, ?int $timestamp = null): bool
+{
+    return gc_totp_verify_step($secret, $code, $window, $timestamp) !== null;
 }
 
 function gc_totp_uri(string $issuer, string $account, string $secret): string

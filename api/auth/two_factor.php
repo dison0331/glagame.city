@@ -130,8 +130,13 @@ if ($action === 'confirm_totp') {
     if (!preg_match('/^\d{6}$/', $code)) {
         gc_fail('请输入 6 位数字验证码', 400, 'invalid_code');
     }
-    if (!gc_totp_verify($secret, $code)) {
+    $step = gc_totp_verify_step($secret, $code);
+    if ($step === null) {
         gc_fail('验证码错误，请检查设备时间是否准确', 400, 'invalid_code');
+    }
+    // 防重放：确认用过的验证码在同一时间步内不能再用于登录
+    if (!gc_totp_consume_step($userId, $step)) {
+        gc_fail('该验证码已使用，请等待下一次动态码', 400, 'code_replayed');
     }
     $fresh = gc_update_user_two_factor($userId, 'totp', $secret, false);
     unset($_SESSION[GC_TOTP_PENDING_KEY]);

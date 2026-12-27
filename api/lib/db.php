@@ -120,6 +120,7 @@ function gc_db_migrate(PDO $pdo, string $driver, string $prefix): void
                 email_verified INTEGER NOT NULL DEFAULT 0,
                 two_factor_method TEXT NOT NULL DEFAULT 'none',
                 totp_secret TEXT,
+                totp_last_step INTEGER,
                 last_login_at TEXT,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
@@ -127,6 +128,7 @@ function gc_db_migrate(PDO $pdo, string $driver, string $prefix): void
         );
         gc_db_ensure_column($pdo, $driver, $users, 'two_factor_method', "TEXT NOT NULL DEFAULT 'none'");
         gc_db_ensure_column($pdo, $driver, $users, 'totp_secret', 'TEXT');
+        gc_db_ensure_column($pdo, $driver, $users, 'totp_last_step', 'INTEGER');
         $pdo->exec("CREATE INDEX IF NOT EXISTS idx_{$users}_role ON {$users}(role)");
         $pdo->exec("CREATE INDEX IF NOT EXISTS idx_{$users}_status ON {$users}(status)");
 
@@ -243,6 +245,7 @@ function gc_db_migrate(PDO $pdo, string $driver, string $prefix): void
             `email_verified` TINYINT(1) NOT NULL DEFAULT 0,
             `two_factor_method` VARCHAR(16) NOT NULL DEFAULT 'none',
             `totp_secret` VARCHAR(64) NULL,
+            `totp_last_step` BIGINT NULL,
             `last_login_at` DATETIME NULL,
             `created_at` DATETIME NOT NULL,
             `updated_at` DATETIME NOT NULL,
@@ -256,6 +259,7 @@ function gc_db_migrate(PDO $pdo, string $driver, string $prefix): void
     );
     gc_db_ensure_column($pdo, $driver, $users, 'two_factor_method', "VARCHAR(16) NOT NULL DEFAULT 'none'");
     gc_db_ensure_column($pdo, $driver, $users, 'totp_secret', 'VARCHAR(64) NULL');
+    gc_db_ensure_column($pdo, $driver, $users, 'totp_last_step', 'BIGINT NULL');
 
     $pdo->exec(
         "CREATE TABLE IF NOT EXISTS `{$identities}` (

@@ -10,6 +10,8 @@
 - **DB-01**：登录 IP 封禁检查提前到密码校验之前（`api/auth/login.php`）——非管理员账号及不存在的账号在封禁 IP 下统一返回 403 `ip_blocked`，不再通过 401/403 差异暴露密码正确性或账号是否存在；管理员仍可在封禁 IP 下登录以便解封。
 - **DB-02**：2FA 启用 / 切换 / 关闭前校验当前登录密码（`api/auth/two_factor.php`；缺失 `password_required`、错误 `invalid_password`，失败写风控日志 `two_factor_reauth_failed`）；`setup_totp` 待确认密钥改存会话（10 分钟）不再提前落库，新增 `cancel_totp` 清理；`confirm_totp` 通过后才写入 `totp_secret`；已启用 TOTP 时拒绝覆盖（409 `totp_already_enabled`）。`/uc` 身份认证新增「当前登录密码」输入框，取消 TOTP 设置会调用 `cancel_totp`。
 - **DB-04**：`docs/mail rev.html` 外链 CSS 改用 `{{site_url}}` 占位、不再写死域名，实际地址由 `site.base_url` 决定（`api/config.php` 补充生产配置说明）；`api/lib/auth.php` 登录时清除会话待确认 TOTP 密钥。
+- **DB-05**：TOTP 防重放——新增 `gc_totp_verify_step()` 返回命中时间步、`gc_totp_consume_step()` 原子更新 `gc_users.totp_last_step`；同一时间步或更早时间步返回 400 `code_replayed` 并记风控日志 `two_factor_failed`（`reason=replayed`）；`confirm_totp` 确认时同样消耗时间步；关闭 / 清空 TOTP 密钥时重置该列；`api/lib/db.php` 与 SQL schema 新增列并自动迁移旧表。
+- **DB-03**：暂不处理（延期）——OIDC 默认关闭，开启前需补齐回调 2FA 判定（见 `danger_bug.md`）。
 
 ## [0.2.0] - 2026-12-26
 
