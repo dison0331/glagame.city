@@ -393,7 +393,7 @@ jjwd/                         交接文档（就是本目录）
 - 管理员新增用户（`/api/admin/user_create.php`）：可用任意合法邮箱，不校验后缀、不发验证码，直接建号。
 - 邮箱验证码：`api/lib/email_code.php` 生成 6 位随机码，bcrypt 存库；新申请作废旧码；过期 / 错误次数超限自动失效；SMTP 发送失败会记风控日志并返回可见错误。
 - 频控：按 IP 统计窗口内 `email_code_request` 事件，超过上限返回 429，风险开时自动加临时黑名单并写 `email_code_rate_limit` / `ip_block_added` 日志。默认正好允许 10 次请求，第 11 次触发封禁。
-- 邮件格式：`gc_smtp_send()` 发送 `multipart/alternative`（纯文本兜底 + HTML）；HTML 直接读取并使用 `docs/mail rev.html` 的模板与版式，占位符为 `{{code}}` / `{{email}}` / `{{minutes}}` / `{{type}}` / `{{site_name}}` / `{{site_url}}`；模板中外链 CSS 使用 `{{site_url}}` 占位（不写死域名），实际地址由部署配置 `site.base_url` 决定（生产务必在 `api/config.local.php` 设置）；注册、登录 2FA 与 SMTP 测试邮件统一使用该格式。
+- 邮件格式：`gc_smtp_send()` 发送 `multipart/alternative`（纯文本兜底 + HTML）；HTML 直接读取并使用 `docs/mail rev.html` 的模板与版式，占位符为 `{{code}}` / `{{email}}` / `{{minutes}}` / `{{type}}` / `{{site_name}}` / `{{site_url}}`；模板全部使用内联样式，不引用站点 CSS、不使用 CSS 变量或渐变透明字，避免邮件客户端过滤样式后文字不可见；注册、登录 2FA 与 SMTP 测试邮件统一使用该格式。
 
 ### 3. 2FA（`/uc` →「身份认证」）
 

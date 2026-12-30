@@ -9,7 +9,7 @@
 
 - **DB-01**：登录 IP 封禁检查提前到密码校验之前（`api/auth/login.php`）——非管理员账号及不存在的账号在封禁 IP 下统一返回 403 `ip_blocked`，不再通过 401/403 差异暴露密码正确性或账号是否存在；管理员仍可在封禁 IP 下登录以便解封。
 - **DB-02**：2FA 启用 / 切换 / 关闭前校验当前登录密码（`api/auth/two_factor.php`；缺失 `password_required`、错误 `invalid_password`，失败写风控日志 `two_factor_reauth_failed`）；`setup_totp` 待确认密钥改存会话（10 分钟）不再提前落库，新增 `cancel_totp` 清理；`confirm_totp` 通过后才写入 `totp_secret`；已启用 TOTP 时拒绝覆盖（409 `totp_already_enabled`）。`/uc` 身份认证新增「当前登录密码」输入框，取消 TOTP 设置会调用 `cancel_totp`。
-- **DB-04**：`docs/mail rev.html` 外链 CSS 改用 `{{site_url}}` 占位、不再写死域名，实际地址由 `site.base_url` 决定（`api/config.php` 补充生产配置说明）；`api/lib/auth.php` 登录时清除会话待确认 TOTP 密钥。
+- **DB-04**：`docs/mail rev.html` 外链 CSS 改用 `{{site_url}}` 占位、不再写死域名，实际地址由 `site.base_url` 决定（`api/config.php` 补充生产配置说明）；`api/lib/auth.php` 登录时清除会话待确认 TOTP 密钥。**后续（2026-12-30）**：邮件模板已全部改为内联样式，移除站点 CSS 引用、CSS 变量与渐变透明字，修复部分邮件客户端文字不可见问题。
 - **DB-05**：TOTP 防重放——新增 `gc_totp_verify_step()` 返回命中时间步、`gc_totp_consume_step()` 原子更新 `gc_users.totp_last_step`；同一时间步或更早时间步返回 400 `code_replayed` 并记风控日志 `two_factor_failed`（`reason=replayed`）；`confirm_totp` 确认时同样消耗时间步；关闭 / 清空 TOTP 密钥时重置该列；`api/lib/db.php` 与 SQL schema 新增列并自动迁移旧表。
 - **DB-06**：设备 Cookie `gc_device` 改为按用户隔离映射（`v2.<base64url(JSON)>`，最多 10 个账号，兼容旧版单 token 并自动升级）；同一浏览器切换账号不再互相覆盖受信任设备，移除当前设备只移除当前账号 token。
 - **DB-07**：邮箱后缀白名单不允许为空（保存返回 400 并提示填写 `*`）；`*` 表示全开放并独占白名单；空列表兜底拒绝注册；后台设置页支持 `*` 并禁止移除最后一项。
@@ -36,7 +36,7 @@
 - **运行期配置**：新增 `api/lib/toml.php`、`api/lib/settings.php`，配置落盘 `api/storage/settings.toml`（权限 0600，已 gitignore），默认提供邮箱后缀白名单、SMTP、验证码频控、2FA 与风控默认值。
 - **邮箱后缀白名单**：普通注册仅允许后台配置的后缀（默认 `gmail.com`、`qq.com`、`163.com`、`126.com`）；`api/auth/public-config.php` 向注册页提供公开配置；管理员创建用户绕过白名单。
 - **SMTP 与邮箱验证码**：新增 `api/lib/mailer.php`、`api/lib/email_code.php`、`api/auth/email_code.php`；支持 SSL/TLS/明文 SMTP、`AUTH LOGIN/PLAIN`、中文邮件；验证码 bcrypt 存储、有效期与错误次数限制、新申请作废旧码；后台可配置 SMTP 并发起测试邮件。
-- **邮件格式**：`gc_smtp_send()` 支持 `multipart/alternative`（纯文本兜底 + HTML）；HTML 模板复用 `docs/mail rev.html` 的版式与占位符（`{{code}}` / `{{email}}` / `{{minutes}}` / `{{type}}` / `{{site_name}}` / `{{site_url}}`），注册、2FA 与 SMTP 测试邮件统一使用。
+- **邮件格式**：`gc_smtp_send()` 支持 `multipart/alternative`（纯文本兜底 + HTML）；HTML 模板复用 `docs/mail rev.html` 的版式与占位符（`{{code}}` / `{{email}}` / `{{minutes}}` / `{{type}}` / `{{site_name}}` / `{{site_url}}`），注册、2FA 与 SMTP 测试邮件统一使用；模板全部改为内联样式、不引用站点 CSS，并移除导致部分客户端文字透明的渐变文字样式。
 - **验证码频控与自动封禁**：按 IP 统计窗口内申请次数（默认 10 分钟 10 次），超限返回 429、自动临时封禁 IP 30 分钟（可在后台修改）并写入风控日志。
 - **风控面板**：新增 `api/lib/risk.php`、`api/admin/risk.php`；支持 IP 永久/临时黑名单添加移除、封禁拦截、风控事件日志查看；管理员账号可在封禁 IP 下登录后台进行解封；`/console` 新增「风控」视图。
 - **2FA**：新增 `api/lib/totp.php`、`api/auth/two_factor.php`、`api/auth/two_factor_login.php`；支持 TOTP（身份验证器）与邮箱验证码两种方式；新设备登录需二次验证，受信任设备下次登录免验证。

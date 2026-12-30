@@ -219,6 +219,6 @@ return [
 ### 7.4 邮件发送
 
 - `api/lib/mailer.php` 使用 PHP 原生 Socket 实现 SMTP，支持 `ssl` / `tls` / 明文（`none`，仅建议本地测试）与 `AUTH LOGIN` / `AUTH PLAIN`；中文主题使用 MIME 编码。
-- 邮件正文使用 `multipart/alternative`（纯文本兜底 + HTML）；HTML 模板直接读取 `docs/mail rev.html`，支持占位符 `{{code}}`、`{{email}}`、`{{minutes}}`、`{{type}}`、`{{site_name}}`、`{{site_url}}`；模板中外链 CSS 同样使用 `{{site_url}}` 占位（不写死域名），实际域名由配置 `site.base_url` 决定（生产请在 `api/config.local.php` 设置）。SMTP 测试邮件也使用该模板（示例验证码 `000000`）。模板缺失时使用内置简版兜底。
+- 邮件正文使用 `multipart/alternative`（纯文本兜底 + HTML）；HTML 模板直接读取 `docs/mail rev.html`，支持占位符 `{{code}}`、`{{email}}`、`{{minutes}}`、`{{type}}`、`{{site_name}}`、`{{site_url}}`；**模板全部使用内联样式，不引用站点 CSS、不使用 CSS 变量或渐变透明字**，避免邮件客户端过滤样式后文字不可见。SMTP 测试邮件也使用该模板（示例验证码 `000000`）。模板缺失时使用内置简版兜底。
 - 未配置 SMTP 时：注册不强制邮箱验证码、`/uc` 邮箱 2FA 不可启用；后台 SMTP 测试接口会明确返回错误信息。
 - `api/lib/email_code.php` 以 bcrypt 哈希保存验证码，新申请会作废旧验证码，校验成功后立即失效。
