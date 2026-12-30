@@ -1,7 +1,7 @@
 # 无后端能力清单（ooi.md）
 
 > 用途：记录**前端已有或规划中、但后端（`api/`）尚未提供接口**的功能，作为后续后端补齐与前端接入的对照清单。
-> 更新时间：2026-12-26
+> 更新时间：2026-12-30
 > 基线：`main` 分支（`3c22120` 之后的本轮前端收口改动）
 > 原则：**不伪造数据、不做假保存**；无接口的能力在前端保持明确空态 / 禁用 / 「待接口」提示，待后端接口落地后再接。
 
@@ -9,14 +9,14 @@
 
 ## 0. 当前后端已完成的边界
 
-`api/` 目前覆盖**认证域 + 2FA / 登录设备 / 风控 / 管理员用户管理与基础统计**：
+`api/` 目前覆盖**认证域 + 2FA / 登录设备 / 风控 / 游戏与热门持久化 / 管理员用户管理与基础统计**：
 
 - 认证接口：`/api/auth/register.php`、`login.php`、`two_factor_login.php`、`two_factor.php`、`devices.php`、`email_code.php`、`public-config.php`、`logout.php`、`me.php`、`profile.php`、`password.php`、`providers.php`；OIDC 预留 `/api/oidc/login.php`、`/api/oidc/callback.php`；CLI `api/tools/set_role.php`。
-- 管理员接口：`GET /api/admin/users.php`（用户列表）、`POST /api/admin/user.php`（修改角色 / 启用禁用）、`POST /api/admin/user_create.php`（新增用户）、`GET /api/admin/stats.php`（总览统计）、`GET/POST /api/admin/settings.php`（邮箱后缀白名单 / SMTP / 验证码频控 / 2FA / 风控配置）、`GET/POST /api/admin/risk.php`（IP 黑名单与风控日志）、`POST /api/admin/smtp_test.php`（测试发信）。
-- 数据表：`gc_users`、`gc_user_identities`、`gc_email_codes`、`gc_login_devices`、`gc_user_sessions`、`gc_ip_blocks`、`gc_risk_logs`；运行期配置 `api/storage/settings.toml`。
-- 前端已与上述能力接轨：注册 / 登录（含 2FA）/ 退出 / 会话守卫 / 资料修改 / 密码修改 / 注册邮箱验证码 / 登录设备 / 身份认证 2FA / 管理员角色守卫 / 公共导航账户区；`/console` 总览、用户管理（含新增用户）、站点设置（后缀 / SMTP / 安全策略）、风控面板已接入真实接口。
+- 管理员接口：`GET /api/admin/users.php`（用户列表）、`POST /api/admin/user.php`（修改角色 / 启用禁用）、`POST /api/admin/user_create.php`（新增用户）、`GET/POST/PUT/DELETE /api/admin/games.php`（游戏增删改查与持久化）、`GET/PUT /api/admin/hot.php`（热门顺序持久化）、`GET /api/admin/stats.php`（总览统计）、`GET/POST /api/admin/settings.php`（邮箱后缀白名单 / SMTP / 验证码频控 / 2FA / 风控配置）、`GET/POST /api/admin/risk.php`（IP 黑名单与风控日志）、`POST /api/admin/smtp_test.php`（测试发信）。
+- 数据表：`gc_users`、`gc_user_identities`、`gc_email_codes`、`gc_login_devices`、`gc_user_sessions`、`gc_ip_blocks`、`gc_risk_logs`；运行期配置 `api/storage/settings.toml`；游戏数据仍存 `data/all.json` / `data/hot.json`（写锁 + 自动备份）。
+- 前端已与上述能力接轨：注册 / 登录（含 2FA）/ 退出 / 会话守卫 / 资料修改 / 密码修改 / 注册邮箱验证码 / 登录设备 / 身份认证 2FA / 管理员角色守卫 / 公共导航账户区；`/console` 总览、用户管理（含新增用户）、游戏管理、热门推荐、站点设置（后缀 / SMTP / 安全策略）、风控面板已接入真实接口。
 
-**以下为当前后端仍未提供的能力**（按模块分组，优先级参考 `agent/review.md` 建议：游戏/热门持久化 → 消息 → 邮件改绑 → 其他）。
+**以下为当前后端仍未提供的能力**（按模块分组，优先级参考 `agent/review.md` 建议：消息 → 邮件改绑 → 其他）。
 
 ---
 
@@ -41,8 +41,8 @@
 |---|---|---|---|---|
 | 总览 · 注册用户 / 待审评论统计 | 全部游戏 / 热门数量来自 `data/all.json`、`data/hot.json`；注册用户已由 `GET /api/admin/stats.php` 返回真实总数（`gc_users` 表）；待审评论仍显示「–」并标注「待评论接口」（`commentsReady=false`） | 仅缺评论存储与待审评论统计 | `GET /api/admin/stats.php` 已实现 → `{ ok, stats: { games, hot, users, pendingComments, commentsReady } }`；评论接入后把 `commentsReady` 置 `true` 并返回真实 `pendingComments` | P1（用户统计已完成） |
 | 用户管理 | 已接入真实接口：列表（搜索/筛选/分页）、角色切换、禁用/启用、**新增用户弹窗（可绕过邮箱后缀白名单与验证码）**；当前登录账号不可操作；401 统一跳登录，其余错误 toast | 核心用户管理已完成（列表/搜索/分页/角色/状态/新增用户/自保护）；可选后续：用户详情、强制下线、重置密码、查看 OIDC 绑定 | 已实现 `GET /api/admin/users.php`；`POST /api/admin/user.php { id, role?, status? }`；`POST /api/admin/user_create.php { username, email, password, nickname?, role? }`；可选后续：`POST /api/admin/user/reset-password.php`、`GET /api/admin/user.php?id=` | P0（已完成） |
-| 游戏管理 | 读取 `data/all.json` + `data/hot.json`；新增/编辑/删除/热门开关写入浏览器 `localStorage['console-draft']`，可导出 JSON / 重置演示；不改服务器文件 | 游戏数据持久化（写数据库或受控写入 `data/*.json`）、并发/备份、管理员鉴权 | `GET/POST/PUT/DELETE /api/admin/games.php`（字段仍为 `name/img/author/desc/link` 五项字符串）；或由产品确认「导出 JSON 后人工替换」为最终流程 | P1 |
-| 热门推荐 | 上移 / 下移 / 移除热门仅改本地草稿，导出 `hot.json` | 热门顺序持久化 | `PUT /api/admin/hot.php { names: ["…"] }`（需校验全部存在于 `all.json` 且不重复） | P1 |
+| 游戏管理 | **已完成**：读取 `GET /api/admin/games.php`；新增 / 编辑（支持改名）/ 删除 / 批量删除 / 热门开关直接持久化（写锁 + 临时文件原子替换 + `api/storage/backups/` 最近 20 份备份）；保留导出 JSON 与「刷新数据」 | 已完成（管理员鉴权 + 同源校验 + 字段/链接校验 + 风控日志） | 已实现 `GET/POST/PUT/DELETE /api/admin/games.php`（字段固定 `name/img/author/desc/link`） | 已完成 |
+| 热门推荐 | **已完成**：上移 / 下移 / 移除热门 / 游戏管理热门开关均调用 `PUT /api/admin/hot.php` 持久化到 `data/hot.json` | 已完成（校验全部存在于 `data/all.json`、不重复，空数组可清空） | 已实现 `GET/PUT /api/admin/hot.php { names: ["…"] }` | 已完成 |
 | 评论审核 | 空态占位：「评论功能将由自建 PHP 后端提供」 | 评论存储、审核（通过/驳回/删除/回复）与列表筛选 | `GET /api/admin/comments.php?status=pending|approved|rejected&page=`；`POST /api/admin/comment.php { id, action }` | P1 |
 | 站点设置 | 已扩展为可编辑：邮箱后缀白名单（chips 增删）、SMTP 配置与测试发信、验证码频控 / 2FA / 风控策略；仍只读展示 `SITE_CONFIG`（标题 / 副标题 / 数据地址 / 版本号） | 安全类运行期配置已完成（落盘 `api/storage/settings.toml`）；站点标题等静态配置仍保持 `config.js` 只读 | 已实现 `GET/POST /api/admin/settings.php`、`POST /api/admin/smtp_test.php` | 已完成（安全配置） |
 | 风控 | 新增「风控」视图：策略摘要、IP 永久 / 临时黑名单添加与移除、风控事件日志、封禁生效数量 | 已完成（IP 封禁、自动临时封禁、日志上报与解封；管理员账号不受封禁登录限制） | 已实现 `GET/POST /api/admin/risk.php`（`add_blacklist` / `add_temp` / `remove`） | 已完成 |
@@ -89,3 +89,4 @@
 - **2026-12-27**：以代码为准复核后同步过时文档 —— `jjwd/rh.md` 修正 `/uc` 标签页（身份认证 / 登录设备已接真实接口、通知配置仍空态）、修改邮箱描述（改绑接口未提供，而非邮件验证码服务未接入）、TODO 章节、版本号 0.2.0、目录树；`demo/demo-user.md` 升级至 0.2.0 策略（邮箱后缀白名单 / 邮箱验证码 / 2FA / 登录设备 / 风控 / SMTP / 管理后台）。本文件能力清单与代码一致，未改条目。
 - **2026-12-28**：`/hot` 全部游戏列表页（读取 `data/all.json`、`?q=` 搜索、弹窗）与 `404.html` 已完成，移出本清单待办；导航搜索框仅 `/hot`、`404.html` 已接线，其余 6 页待办；纯前端待办编号对齐 `agent/plan.md`（F2-F6）。
 - **2026-12-28（续）**：全站导航搜索补齐（`index / about / bbc / login / register` 均接 `/hot/?q=`）并新增 `assets/js/site-search.js` 适配层（`config.searchEndpoint` 预留后端搜索）；无障碍优化完成（`assets/js/a11y.js`、`/uc` 下拉键盘导航、占位入口改 `<button>`、toast `aria-live`、错误 `role="alert"`）。本清单移除「全站导航搜索」「无障碍优化」两项。
+- **2026-12-30（游戏/热门持久化）**：新增 `api/lib/games.php`、`api/admin/games.php`、`api/admin/hot.php`；`/console` 游戏管理与热门推荐接入真实接口并移除 `localStorage['console-draft']` 草稿与「重置演示」（改为「刷新数据」）；写入采用 `api/storage/games.lock` 串行锁、`data/*.json` 临时文件原子替换与 `api/storage/backups/` 备份（保留最近 20 组）。本清单移除「游戏管理」「热门推荐」两项。

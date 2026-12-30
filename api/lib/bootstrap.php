@@ -24,6 +24,7 @@ require_once __DIR__ . '/device.php';
 require_once __DIR__ . '/totp.php';
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/email_code.php';
+require_once __DIR__ . '/games.php';
 
 /**
  * 读取配置（单例）

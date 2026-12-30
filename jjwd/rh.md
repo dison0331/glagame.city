@@ -152,7 +152,7 @@ jjwd/                         交接文档（就是本目录）
 
 > 2026-12-27 以代码为准复核：旧版「登录态写死、个人中心未做」等条目已完成（`auth.js` 自动渲染 `#account`；`/uc`、`/console` 已与认证后端接轨）。
 
-- **无后端接口的能力**（详见根目录 `ooi.md`）：改绑电子邮箱、消息中心数据、通知配置、OIDC 身份绑定、头像 / 个人中心背景、待审评论统计与评论审核、游戏与热门持久化、论坛 `/bbc`、文章 / 收藏和点赞。
+- **无后端接口的能力**（详见根目录 `ooi.md`）：改绑电子邮箱、消息中心数据、通知配置、OIDC 身份绑定、头像 / 个人中心背景、待审评论统计与评论审核、论坛 `/bbc`、文章 / 收藏和点赞。
 - **纯前端待办**（`agent/plan.md`）：仅剩 `/about` 关于页仍为「建设中」（`/hot`、全站导航搜索、`404.html`、无障碍优化已完成 2026-12-28）；主题逻辑在 `theme.js`、`uc.js`、`console.js` 三处重复；DB-09 剩余两点前端细节。
 - **真实封面**：把 `placeholder.svg` 换成真图，或把 JSON 里的 `img` 指向真实图片。
 - **部署站**：`p.galgame.city`（PHP 7.4 部署站）是独立项目，见 `docs/developpage.md`，单独搭。
@@ -280,11 +280,11 @@ jjwd/                         交接文档（就是本目录）
 
 - **总览**：统计卡（全部游戏 / 热门推荐来自 `data/*.json`；**注册用户接入 `/api/admin/stats.php` 显示真实总数**，副标题 `gc_users 表`；待审评论仍显示「–」并标注「待评论接口」）、最近收录（最后 5 条，带热门标签）、快捷操作入口。
 - **游戏管理**：
-  - 数据来自 `data/all.json` 与 `data/hot.json`；演示改动写入 `localStorage['console-draft']`（`{ all: [...], hot: [...] }`），不改真实 JSON 文件；提供「导出 JSON」（弹窗查看并复制 all/hot）与「重置演示」（确认后清除草稿并恢复初始数据）。
-  - 搜索（名称/作者/简介）、筛选（全部/热门/未热门）、分页（每页 8 条）、行内热门开关、编辑/删除、表头全选、勾选后批量设为热门/取消热门/批量删除。
-  - 游戏字段严格保持五项字符串：`name / img / author / desc / link`；名称唯一；img 留空用 `assets/img/placeholder.svg`；link 需以 `http(s)://` 或 `/` 开头。
+  - 数据通过 `GET/POST/PUT/DELETE /api/admin/games.php` 读取与持久化到 `data/all.json` 与 `data/hot.json`（不再使用 `localStorage['console-draft']`）；提供「导出 JSON」（弹窗查看并复制 all/hot）与「刷新数据」。
+  - 搜索（名称/作者/简介）、筛选（全部/热门/未热门）、分页（每页 8 条）、行内热门开关、编辑/删除、表头全选、勾选后批量设为热门/取消热门/批量删除；所有变更实时保存到服务器。
+  - 游戏字段严格保持五项字符串：`name / img / author / desc / link`；名称唯一；img 留空用 `assets/img/placeholder.svg`；link 仅允许 `http(s)://` 或站内路径，img 额外允许 `assets/...` 等安全相对路径。
   - 新增/编辑弹窗复用 `.field` 表单样式，图片实时预览，Ctrl+Enter 提交，Esc 关闭。
-- **热门推荐**：按 `hot.json` 顺序列出热门游戏，支持上移/下移调整顺序、移除热门；空态提示去游戏管理开启热门。
+- **热门推荐**：按 `hot.json` 顺序列出热门游戏，支持上移/下移调整顺序、移除热门；通过 `PUT /api/admin/hot.php` 持久化；空态提示去游戏管理开启热门。
 - **评论审核**：占位空态（待自建 PHP 后端接入）。
 - **用户管理**：已接入真实接口（`GET /api/admin/users.php`、`POST /api/admin/user.php`）：表格展示用户（头像 + 显示名称 + `@用户名`）、邮箱 / UUID、角色、状态、注册时间、最近登录、操作；支持搜索（防抖）、筛选全部/管理员/普通用户/已禁用、每页 10 条分页与刷新；可设为管理员/取消管理员、禁用/启用（均二次确认）；当前登录账号显示「当前账号」不可操作；后端额外保护不能自降自禁、至少保留一个可用管理员；401 统一跳登录，其余错误 toast 提示。
 - **站点设置**：上半区可编辑邮箱后缀白名单、SMTP 配置与测试发信、验证码频控 / 2FA / 风控策略（写入 `api/storage/settings.toml`）；下方仍只读展示 `window.SITE_CONFIG` 的站点标题、副标题、数据地址、版本号。
@@ -294,7 +294,7 @@ jjwd/                         交接文档（就是本目录）
 
 - 窄屏 `< 768px` 侧边栏转抽屉（汉堡按钮 + 遮罩）；统计卡 2 列；`≤ 960px` 时表格隐藏作者/简介两列，保证热门开关与操作列可见；视口高度 `≤ 660px` 时压缩侧栏间距。
 - 主题切换与全站共用 `localStorage['site-theme']`，支持系统实时跟随。
-- 游戏增删改/热门顺序仍仅保存在浏览器草稿（导出 JSON 后需手动替换 `data/*.json`）；用户注册登录、个人资料、管理员用户管理与注册用户统计、站点安全设置与风控已接入真实 PHP 后端（见第十三/十四/十五节）；**仍无后端接口的能力统一登记在仓库根目录 `ooi.md`**（评论与待审评论统计、改绑邮箱、消息、通知配置等），前端不伪造数据。
+- 游戏增删改与热门顺序已通过接口直接写入 `data/*.json`（写锁 + 自动备份，见第十六节）；用户注册登录、个人资料、管理员用户管理与注册用户统计、站点安全设置、风控、游戏/热门持久化已接入真实 PHP 后端（见第十三/十四/十五/十六节）；**仍无后端接口的能力统一登记在仓库根目录 `ooi.md`**（评论与待审评论统计、改绑邮箱、消息、通知配置等），前端不伪造数据。
 
 ---
 
@@ -427,6 +427,42 @@ jjwd/                         交接文档（就是本目录）
 - 测试 SMTP 可用本地假 SMTP 服务（明文模式 `secure = none`），但不要将 `secure = none` 用于生产。
 - 本地测试风控时注意：自动临时封禁以 IP 为单位，会同时拦截本机其他普通账号的认证请求；管理员不受限，可直接登录后台移除封禁。
 - `api/storage/users.sqlite`、`api/storage/settings.toml` 均为运行期文件，不要提交到 Git。
+
+---
+
+## 十六、游戏 / 热门持久化（2026-12-30）
+
+> 新增：`api/lib/games.php`、`api/admin/games.php`、`api/admin/hot.php`；前端：`assets/js/console.js`、`console/index.html`。
+
+### 1. 存储与接口
+
+- 数据文件仍是 `data/all.json`（全部游戏）与 `data/hot.json`（热门，顺序即首页展示顺序）；前台静态页面无需改动。
+- `GET /api/admin/games.php` → `{ games, hot }`。
+- `POST /api/admin/games.php` → 新增 `{ name, img?, author, desc, link }`，返回 `{ message, game, games, hot }`（201）。
+- `PUT /api/admin/games.php` → 修改 `{ originalName, name, img?, author, desc, link }`；支持改名，若为热门则热门记录名称与内容同步更新且顺序不变。
+- `DELETE /api/admin/games.php` → `{ name }` 或 `{ names: [...] }`，删除游戏并同步移除其热门记录。
+- `GET /api/admin/hot.php` → `{ hot }`；`PUT /api/admin/hot.php` `{ names: ["游戏名", ...] }`：全部名称必须存在于 `data/all.json`、不得重复；空数组表示清空热门。
+- 所有接口要求管理员（`gc_require_admin()`）；写操作要求同源；每次变更写风控日志 `admin_game_created` / `admin_game_updated` / `admin_game_deleted` / `admin_hot_updated`。
+
+### 2. 校验规则
+
+- 游戏字段固定五项字符串：`name`（≤100）、`img`（≤1000，可空默认为 `assets/img/placeholder.svg`）、`author`（≤100）、`desc`（≤2000，可含换行）、`link`（≤1000）。
+- 名称必填且唯一（重名返回 409 `duplicate_name`）；作者 / 简介 / 链接必填。
+- `link` / `img` 仅允许 `http(s)://` 或站内路径（不允许 `//`、反斜杠、`javascript:`、目录穿越 `..`、空白与控制字符）；`img` 额外允许 `assets/...` 等安全相对路径。
+- 热门列表重复名称返回 400 `duplicate_hot_game`，包含不存在游戏返回 400 `unknown_game`。
+
+### 3. 并发与备份
+
+- 所有写操作在 `api/storage/games.lock` 的 `flock(LOCK_EX)` 内执行，读-改-写串行化，避免并发覆盖。
+- 写入前将当前 `all.json` / `hot.json` 备份到 `api/storage/backups/`（`all-时间.json` / `hot-时间.json`，保留最近 20 组，已 gitignore 且不可公网访问）。
+- 写入使用同目录临时文件 + `rename` 原子替换；任一文件写入失败时会用本次备份回滚。
+- 需要 PHP 对 `data/`、`data/*.json` 与 `api/storage/` 有写权限；否则返回 500 `games_storage_error` 并带权限提示。
+
+### 4. 后台界面变化
+
+- 游戏管理 / 热门推荐不再使用 `localStorage['console-draft']`，成功保存后直接用接口返回的最新 `games` / `hot` 刷新视图。
+- 原「重置演示」按钮改为「刷新数据」（重新从服务器加载）；「导出 JSON」保留用于额外备份或迁移。
+- 列表分页信息不再显示「当前为本地草稿」，保存期间显示「保存中…」。
 
 ---
 

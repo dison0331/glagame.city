@@ -3,9 +3,9 @@
  * 原生 JS，零依赖：
  *  - 视图路由（/console/?view=dashboard|games|hot|comments|users|settings）
  *  - 总览统计、最近收录
- *  - 游戏管理（读取 data/all.json + data/hot.json，本地草稿 localStorage['console-draft']，
- *    搜索 / 筛选 / 分页 / 选择批量 / 新增 / 编辑 / 删除 / 热门开关 / 导出 JSON / 重置演示）
- *  - 热门推荐（排序上移下移、移除热门）
+ *  - 游戏管理（通过 /api/admin/games.php 读取与持久化 data/all.json + data/hot.json，
+ *    搜索 / 筛选 / 分页 / 选择批量 / 新增 / 编辑 / 删除 / 热门开关 / 导出 JSON / 刷新）
+ *  - 热门推荐（通过 /api/admin/hot.php 持久化排序上移下移、移除热门）
  *  - 用户管理（/api/admin/users.php 列表搜索筛选分页、角色与账号状态修改）
  *  - 总览统计（/api/admin/stats.php 注册用户数；评论未接入保持占位）
  *  - 主题切换（读写 site-theme）、外观三态与系统跟随
@@ -209,16 +209,15 @@
   }
 
   /* ============================================================
-   * 数据层：data/*.json + localStorage 草稿
+   * 数据层：/api/admin/games.php + /api/admin/hot.php
+   * 游戏与热门直接持久化到 data/all.json、data/hot.json
    * ============================================================ */
   var store = {
     loaded: false,
     error: '',
     all: [],
     hot: [],
-    baseAll: [],
-    baseHot: [],
-    usingDraft: false
+    saving: false
   };
 
   function copyGame(g) {
@@ -243,24 +242,6 @@
     if (!src) return PLACEHOLDER_IMG;
     return rootUrl(src);
   }
-
-  function readDraft() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return null;
-      var data = JSON.parse(raw);
-      if (!data || !Array.isArray(data.all) || !Array.isArray(data.hot)) return null;
-      return { all: normalizeList(data.all), hot: normalizeList(data.hot) };
-    } catch (e) { return null; }
-  }
-  function persist() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ all: store.all, hot: store.hot }));
-      store.usingDraft = true;
-    } catch (e) {
-      toast('保存本地草稿失败：浏览器存储不可用');
-    }
-  }
   function normalizeHot() {
     var seen = {};
     store.hot = store.hot.filter(function (h) {
@@ -271,47 +252,58 @@
       return true;
     });
   }
-
-  function fetchJson(url) {
-    return fetch(url, { cache: 'no-store' }).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).then(function (data) {
-      if (Array.isArray(data)) return data;
-      if (data && Array.isArray(data.games)) return data.games;
-      return [];
-    });
+  function applyStoreData(data) {
+    if (!data) return;
+    if (Array.isArray(data.games)) store.all = normalizeList(data.games);
+    if (Array.isArray(data.hot)) store.hot = normalizeList(data.hot);
+    store.loaded = true;
+    store.error = '';
+    normalizeHot();
   }
-
   function loadStore() {
-    var cfg = window.SITE_CONFIG || {};
-    var allUrl = rootUrl(cfg.allDataUrl || 'data/all.json');
-    var hotUrl = rootUrl(cfg.hotDataUrl || 'data/hot.json');
-    return Promise.all([fetchJson(allUrl), fetchJson(hotUrl)]).then(function (pair) {
-      store.baseAll = normalizeList(pair[0]);
-      store.baseHot = normalizeList(pair[1]);
-      var draft = readDraft();
-      if (draft) {
-        store.all = draft.all;
-        store.hot = draft.hot;
-        store.usingDraft = true;
-      } else {
-        store.all = normalizeList(store.baseAll);
-        store.hot = normalizeList(store.baseHot);
-        store.usingDraft = false;
-      }
-      store.loaded = true;
-      store.error = '';
-      normalizeHot();
+    store.error = '';
+    return adminApi('/api/admin/games.php').then(function (data) {
+      applyStoreData(data);
+      // 清理旧版演示阶段遗留的浏览器草稿
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* 忽略 */ }
       return store;
     }).catch(function (err) {
       store.loaded = true;
       store.error = (err && err.message) ? err.message : '加载失败';
       store.all = [];
       store.hot = [];
-      store.baseAll = [];
-      store.baseHot = [];
+      if (!handleAdminError(err, '游戏数据加载失败')) {
+        // 错误已写入 store.error，由视图空态展示
+      }
       return store;
+    });
+  }
+  function reloadStore() {
+    store.loaded = false;
+    store.error = '';
+    refreshAll();
+    return loadStore().then(function () {
+      refreshAll();
+      return store;
+    });
+  }
+  function gameMutation(path, method, body, fallback) {
+    if (store.saving) {
+      toast('正在保存，请稍候…');
+      return Promise.resolve(null);
+    }
+    store.saving = true;
+    return adminApi(path, { method: method, body: body }).then(function (data) {
+      store.saving = false;
+      applyStoreData(data);
+      refreshAll();
+      return data;
+    }).catch(function (err) {
+      store.saving = false;
+      if (!handleAdminError(err, fallback || '保存失败')) {
+        toast((err && err.message) ? err.message : (fallback || '保存失败'));
+      }
+      return null;
     });
   }
 
@@ -324,41 +316,51 @@
   function isHot(name) {
     return store.hot.some(function (h) { return h.name === name; });
   }
+  function hotNames() {
+    return store.hot.map(function (h) { return h.name; });
+  }
   function addGame(game) {
-    store.all.push(copyGame(game));
-    persist();
+    return gameMutation('/api/admin/games.php', 'POST', copyGame(game), '新增游戏失败').then(function (data) {
+      if (data) toast('已新增游戏：' + game.name);
+      return !!data;
+    });
   }
   function updateGame(originalName, game) {
-    var g = copyGame(game);
-    for (var i = 0; i < store.all.length; i++) {
-      if (store.all[i].name === originalName) { store.all[i] = g; break; }
-    }
-    for (var j = 0; j < store.hot.length; j++) {
-      if (store.hot[j].name === originalName) store.hot[j] = copyGame(g);
-    }
-    persist();
+    var body = copyGame(game);
+    body.originalName = originalName;
+    return gameMutation('/api/admin/games.php', 'PUT', body, '保存游戏失败').then(function (data) {
+      if (data) toast('已保存修改：' + game.name);
+      return !!data;
+    });
   }
-  function removeGames(names) {
-    var set = {};
-    names.forEach(function (n) { set[n] = true; });
-    store.all = store.all.filter(function (g) { return !set[g.name]; });
-    store.hot = store.hot.filter(function (g) { return !set[g.name]; });
-    persist();
+  function removeGames(names, fallback) {
+    return gameMutation('/api/admin/games.php', 'DELETE', { names: names }, fallback || '删除游戏失败').then(function (data) {
+      if (data) {
+        var count = (data.removed && data.removed.length) ? data.removed.length : names.length;
+        toast('已删除 ' + count + ' 个游戏');
+      }
+      return !!data;
+    });
+  }
+  function saveHotOrder(names, fallback) {
+    // 成功返回响应对象（含 games / hot），失败或并发保护返回 null
+    return gameMutation('/api/admin/hot.php', 'PUT', { names: names }, fallback || '保存热门列表失败');
   }
   function setHotBatch(names, on) {
+    var order = hotNames();
     var changed = false;
     names.forEach(function (name) {
-      var g = findGame(name);
-      if (!g) return;
+      if (!findGame(name)) return;
+      var idx = order.indexOf(name);
       if (on) {
-        if (!isHot(name)) { store.hot.push(copyGame(g)); changed = true; }
-      } else if (isHot(name)) {
-        store.hot = store.hot.filter(function (h) { return h.name !== name; });
+        if (idx === -1) { order.push(name); changed = true; }
+      } else if (idx !== -1) {
+        order.splice(idx, 1);
         changed = true;
       }
     });
-    if (changed) persist();
-    return changed;
+    if (!changed) return Promise.resolve(false);
+    return saveHotOrder(order);
   }
   function moveHot(name, dir) {
     var idx = -1;
@@ -366,19 +368,12 @@
       if (store.hot[i].name === name) { idx = i; break; }
     }
     var target = idx + dir;
-    if (idx < 0 || target < 0 || target >= store.hot.length) return false;
-    var tmp = store.hot[idx];
-    store.hot[idx] = store.hot[target];
-    store.hot[target] = tmp;
-    persist();
-    return true;
-  }
-  function resetStore() {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* 忽略 */ }
-    store.all = normalizeList(store.baseAll);
-    store.hot = normalizeList(store.baseHot);
-    store.usingDraft = false;
-    normalizeHot();
+    if (idx < 0 || target < 0 || target >= store.hot.length) return Promise.resolve(false);
+    var order = hotNames();
+    var tmp = order[idx];
+    order[idx] = order[target];
+    order[target] = tmp;
+    return saveHotOrder(order, '调整热门顺序失败');
   }
 
   /* ============================================================
@@ -768,7 +763,7 @@
     }
 
     setText('#gamesPageInfo', '第 ' + gamesState.page + ' / ' + pages + ' 页 · 共 ' + total + ' 条'
-      + (store.usingDraft ? ' · 当前为本地草稿' : ''));
+      + (store.saving ? ' · 保存中…' : ''));
     var prev = $('#gamesPrev'), next = $('#gamesNext');
     if (prev) prev.disabled = gamesState.page <= 1;
     if (next) next.disabled = gamesState.page >= pages;
@@ -821,15 +816,13 @@
     var exportBtn = $('#gamesExportBtn');
     if (exportBtn) exportBtn.addEventListener('click', openExport);
 
-    var resetBtn = $('#gamesResetBtn');
-    if (resetBtn) {
-      resetBtn.addEventListener('click', function () {
-        askConfirm('重置演示数据', '将清除浏览器中的本地草稿（localStorage），恢复为 data/*.json 的初始内容。已选择项也会清空，确定继续吗？', function () {
-          selected = {};
-          resetStore();
-          gamesState.page = 1;
-          refreshAll();
-          toast('已恢复为初始数据');
+    var refreshBtn = $('#gamesRefreshBtn');
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', function () {
+        selected = {};
+        gamesState.page = 1;
+        reloadStore().then(function () {
+          if (!store.error) toast('已刷新服务器数据');
         });
       });
     }
@@ -857,23 +850,18 @@
         if (!t) return;
         if (t.hasAttribute('data-hot')) {
           var name = t.getAttribute('data-hot');
-          if (isHot(name)) {
-            setHotBatch([name], false);
-            toast('已取消热门：' + name);
-          } else {
-            setHotBatch([name], true);
-            toast('已设为热门：' + name);
-          }
-          refreshAll();
+          var willHot = !isHot(name);
+          setHotBatch([name], willHot).then(function (res) {
+            if (res) toast(willHot ? ('已设为热门：' + name) : ('已取消热门：' + name));
+          });
         } else if (t.hasAttribute('data-edit')) {
           openGameModal(t.getAttribute('data-edit'));
         } else if (t.hasAttribute('data-del')) {
           var delName = t.getAttribute('data-del');
-          askConfirm('删除游戏', '确定删除「' + delName + '」吗？删除后若其在热门列表中也会一并移除（仅影响本地演示草稿）。', function () {
-            removeGames([delName]);
-            delete selected[delName];
-            refreshAll();
-            toast('已删除：' + delName);
+          askConfirm('删除游戏', '确定删除「' + delName + '」吗？删除后若其在热门列表中也会一并移除，数据将直接写入服务器 data/*.json。', function () {
+            removeGames([delName]).then(function (ok) {
+              if (ok) delete selected[delName];
+            });
           });
         }
       });
@@ -892,9 +880,10 @@
       batchHot.addEventListener('click', function () {
         var names = selectedNames();
         if (!names.length) return;
-        if (setHotBatch(names, true)) toast('已将 ' + names.length + ' 个游戏设为热门');
-        else toast('所选游戏已全部为热门');
-        refreshAll();
+        setHotBatch(names, true).then(function (res) {
+          if (res === false) toast('所选游戏已全部为热门');
+          else if (res) toast('已将 ' + names.length + ' 个游戏设为热门');
+        });
       });
     }
     var batchCool = $('#batchCool');
@@ -902,9 +891,10 @@
       batchCool.addEventListener('click', function () {
         var names = selectedNames();
         if (!names.length) return;
-        if (setHotBatch(names, false)) toast('已取消 ' + names.length + ' 个游戏的热门');
-        else toast('所选游戏均不是热门');
-        refreshAll();
+        setHotBatch(names, false).then(function (res) {
+          if (res === false) toast('所选游戏均不是热门');
+          else if (res) toast('已取消 ' + names.length + ' 个游戏的热门');
+        });
       });
     }
     var batchDelete = $('#batchDelete');
@@ -912,11 +902,12 @@
       batchDelete.addEventListener('click', function () {
         var names = selectedNames();
         if (!names.length) return;
-        askConfirm('批量删除', '确定删除选中的 ' + names.length + ' 个游戏吗？此操作仅影响本地演示草稿。', function () {
-          removeGames(names);
-          names.forEach(function (n) { delete selected[n]; });
-          refreshAll();
-          toast('已删除 ' + names.length + ' 个游戏');
+        askConfirm('批量删除', '确定删除选中的 ' + names.length + ' 个游戏吗？数据将直接写入服务器 data/*.json。', function () {
+          removeGames(names).then(function (ok) {
+            if (!ok) return;
+            names.forEach(function (n) { delete selected[n]; });
+            refreshAll();
+          });
         });
       });
     }
@@ -1002,18 +993,22 @@
 
       if (editingName) {
         var renamed = editingName !== name;
-        updateGame(editingName, game);
-        if (renamed && selected[editingName]) {
-          delete selected[editingName];
-          selected[name] = true;
-        }
-        toast('已保存修改：' + name);
+        updateGame(editingName, game).then(function (ok) {
+          if (!ok) return;
+          if (renamed && selected[editingName]) {
+            delete selected[editingName];
+            selected[name] = true;
+          }
+          closeModalEl($('#gameModal'));
+          refreshAll();
+        });
       } else {
-        addGame(game);
-        toast('已新增游戏：' + name);
+        addGame(game).then(function (ok) {
+          if (!ok) return;
+          closeModalEl($('#gameModal'));
+          refreshAll();
+        });
       }
-      closeModalEl($('#gameModal'));
-      refreshAll();
     });
   }
 
@@ -1077,15 +1072,15 @@
       var t = (e.target && e.target.closest) ? e.target.closest('[data-hot-up],[data-hot-down],[data-hot-rm]') : null;
       if (!t) return;
       if (t.hasAttribute('data-hot-up')) {
-        if (moveHot(t.getAttribute('data-hot-up'), -1)) { renderHot(); renderDashboard(); }
+        moveHot(t.getAttribute('data-hot-up'), -1);
       } else if (t.hasAttribute('data-hot-down')) {
-        if (moveHot(t.getAttribute('data-hot-down'), 1)) { renderHot(); renderDashboard(); }
+        moveHot(t.getAttribute('data-hot-down'), 1);
       } else if (t.hasAttribute('data-hot-rm')) {
         var name = t.getAttribute('data-hot-rm');
         askConfirm('移除热门', '确定将「' + name + '」移出热门推荐吗？', function () {
-          setHotBatch([name], false);
-          refreshAll();
-          toast('已移除热门：' + name);
+          setHotBatch([name], false).then(function (res) {
+            if (res) toast('已移除热门：' + name);
+          });
         });
       }
     });
@@ -1797,6 +1792,10 @@
     device_removed: '移除登录设备',
     admin_user_created: '管理员创建用户',
     admin_settings_updated: '管理员更新设置',
+    admin_game_created: '管理员新增游戏',
+    admin_game_updated: '管理员编辑游戏',
+    admin_game_deleted: '管理员删除游戏',
+    admin_hot_updated: '管理员更新热门',
     smtp_test_sent: 'SMTP 测试成功',
     smtp_test_failed: 'SMTP 测试失败'
   };

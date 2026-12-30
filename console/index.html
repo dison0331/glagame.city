@@ -206,7 +206,7 @@
             <div class="console-toolbar-actions">
               <span class="console-count" id="gamesCount"></span>
               <button class="console-btn console-btn-ghost" id="gamesExportBtn" type="button">导出 JSON</button>
-              <button class="console-btn console-btn-ghost" id="gamesResetBtn" type="button">重置演示</button>
+              <button class="console-btn console-btn-ghost" id="gamesRefreshBtn" type="button">刷新数据</button>
               <button class="console-btn console-btn-primary" id="gamesAddBtn" type="button">新增游戏</button>
             </div>
           </div>
@@ -244,7 +244,7 @@
             </div>
           </div>
 
-          <p class="console-note">说明：演示阶段的改动只保存在当前浏览器（localStorage 草稿），不会直接改写 <code>data/*.json</code>；可通过「导出 JSON」复制后手动替换，或点击「重置演示」恢复初始数据。</p>
+          <p class="console-note">说明：新增 / 编辑 / 删除游戏与热门开关会直接写入服务器 <code>data/all.json</code> 与 <code>data/hot.json</code>（写入前自动备份到 <code>api/storage/backups/</code>）；「导出 JSON」仍可用于额外备份或迁移。</p>
         </section>
 
         <!-- ==================== 热门推荐 ==================== -->
@@ -263,7 +263,7 @@
             <div class="console-hot-list" id="hotList"></div>
           </div>
 
-          <p class="console-note">首页热门游戏板块按 <code>data/hot.json</code> 的顺序展示，可在此调整顺序或移除热门。</p>
+          <p class="console-note">首页热门游戏板块按 <code>data/hot.json</code> 的顺序展示，可在此调整顺序或移除热门；更改会立即保存到服务器 <code>data/hot.json</code>。</p>
         </section>
 
         <!-- ==================== 评论审核 ==================== -->

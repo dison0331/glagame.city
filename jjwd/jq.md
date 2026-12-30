@@ -94,7 +94,7 @@
     "assets/js/theme.js": "主题切换模块（light/dark/system，写 html[data-theme]）",
     "assets/js/main.js": "入口编排（IIFE，DOMContentLoaded 启动）",
     "assets/js/uc.js": "用户后台 /uc 交互（标签页/抽屉/主题/编辑弹窗/表单校验/2FA 设置/登录设备/轻提示）",
-    "assets/js/console.js": "管理后台 /console 交互（视图路由/数据层+localStorage 草稿/游戏与热门管理/用户管理（含新增用户）/站点设置（后缀/SMTP/安全策略）/风控/总览统计/弹窗/主题/抽屉）",
+    "assets/js/console.js": "管理后台 /console 交互（视图路由/游戏与热门接口持久化/用户管理（含新增用户）/站点设置（后缀/SMTP/安全策略）/风控/总览统计/弹窗/主题/抽屉）",
     "assets/img/placeholder.svg": "封面占位图",
     "data/hot.json": "热门游戏数据数组",
     "data/all.json": "全部游戏数据数组",
@@ -316,20 +316,21 @@
     {
       "path": "assets/js/console.js",
       "role": "管理后台 /console 交互脚本",
-      "storage_key": "console-draft",
-      "storage_shape": {"all": "Game[]（草稿的全部游戏）", "hot": "Game[]（草稿的热门游戏，顺序即展示顺序）"},
-      "data_source": "fetch data/all.json、data/hot.json（基于 SITE_CONFIG.allDataUrl / hotDataUrl）；存在草稿时优先使用草稿；Game 字段固定 name/img/author/desc/link 字符串",
+      "storage_key": "console-draft（仅加载成功后清理旧版遗留草稿，不再写入）",
+      "data_source": "GET /api/admin/games.php 返回 { games, hot }；新增/编辑/删除调用 /api/admin/games.php，热门排序调用 /api/admin/hot.php；所有写响应直接回写 store；Game 字段固定 name/img/author/desc/link 字符串",
       "behavior": [
         "adminApi(path, opts) / handleAdminError(err): 管理接口 fetch（credentials same-origin、JSON 响应 { ok, ... }）；401 调 Auth.handleUnauthorized 跳登录，403/404 toast 提示",
         "loadStats: GET /api/admin/stats.php → statsState（users 真实总数、commentsReady/pendingComments）；renderDashboard 显示 #statUsers 与 #statUsersSub（统计加载失败时显示『统计加载失败』）；未接入评论时 #statComments 保持「–」",
         "initAdminInfo: 从 Auth.get() / Auth.ready() 写入 #adminName / #adminHandle",
         "initTheme: 读写 site-theme，prefers-color-scheme 变化时若为 system 实时应用",
         "initDrawer / initLogout: 抽屉开关；退出调用 Auth.logout()，成功（含 401）跳 /login，失败 toast 提示不跳转",
-        "initViews: 视图切换 dashboard|games|hot|comments|users|settings；pushState /console/?view=…；/console、/console/index.html 归一为 /console/ 并补全 view；popstate 同步；[data-goto] 快捷跳转",
-        "loadStore/store: 读取 JSON 合并 localStorage['console-draft']；addGame/updateGame/removeGames/setHotBatch/moveHot/resetStore 均写草稿；normalizeHot 剔除不在 all 的热门",
-        "initGamesEvents: 搜索/筛选/分页/全选/行内勾选/热门开关/编辑/删除（确认弹窗）/批量热门与批量删除/导出/重置演示",
+        "initViews: 视图切换 dashboard|games|hot|comments|users|risk|settings；pushState /console/?view=…；/console、/console/index.html 归一为 /console/ 并补全 view；popstate 同步；[data-goto] 快捷跳转",
+        "loadStore/applyStoreData/reloadStore: GET /api/admin/games.php 获取 games/hot；成功加载后清理旧 localStorage['console-draft']；gameMutation 统一处理写请求、保存中保护、错误提示与 refreshAll",
+        "addGame/updateGame/removeGames: POST/PUT/DELETE /api/admin/games.php；updateGame 支持 originalName 改名；成功响应回写最新 games/hot，失败 toast",
+        "setHotBatch/moveHot/saveHotOrder: 计算热门名称顺序后 PUT /api/admin/hot.php { names }；成功回写 hot 并刷新视图",
+        "initGamesEvents: 搜索/筛选/分页/全选/行内勾选/热门开关/编辑/删除（确认弹窗）/批量热门与批量删除/导出 JSON/刷新数据（reloadStore）",
         "initGameForm: 新增与编辑校验（名称必填且唯一、作者/简介/链接必填、link 以 http(s):// 或 / 开头、img 留空用占位图），图片实时预览，Ctrl+Enter 提交，Esc 关闭",
-        "initHotEvents: 热门上移/下移/移除（确认弹窗）",
+        "initHotEvents: 热门上移/下移/移除（确认弹窗）；全部通过 /api/admin/hot.php 持久化顺序",
         "initExport: 弹窗展示 all/hot JSON 并支持复制（clipboard + 降级 execCommand）",
         "loadUsers/renderUsers/buildUserRow: GET /api/admin/users.php（q/role/status/page/pageSize=10）；表格渲染用户/邮箱与 UUID/角色/状态/注册时间/最近登录/操作；空态与加载失败提示；当前登录账号显示『当前账号』不可操作",
         "initUsersEvents: 搜索防抖 250ms、筛选 chips（全部/管理员/普通用户/已禁用）、刷新、上一页/下一页、操作按钮二次确认（设为/取消管理员、禁用/启用）",
@@ -410,7 +411,7 @@
   },
 
   "todo": [
-    "无后端能力清单见 ooi.md（改绑邮箱、游戏/热门持久化、评论审核、消息中心、通知配置、OIDC 绑定、头像/背景、论坛等；2FA/设备/风控/站点安全设置已完成）。",
+    "无后端能力清单见 ooi.md（改绑邮箱、评论审核、消息中心、通知配置、OIDC 绑定、头像/背景、论坛等；2FA/设备/风控/站点安全设置/游戏与热门持久化已完成）。",
     "按 agent/plan.md M2 实现纯前端项：/hot 全部游戏页、/about、全站导航搜索（另行排期）。",
     "按 agent/plan.md M3 收敛主题模块（window.Theme）与无障碍优化（另行排期）。",
     "补充真实游戏封面与数据，替换 placeholder.svg。",
@@ -490,6 +491,8 @@
       "GET/POST /api/admin/settings.php": "读取 / 更新 settings.toml：邮箱后缀（不允许为空，* 表示全开放）、SMTP（密码不回显/留空保留/clear_password 清空）、验证码频控、2FA 开关、风控开关",
       "GET/POST /api/admin/risk.php": "GET → { blocks, logs, policy }；POST { action:'add_blacklist'|'add_temp'|'remove', ip, minutes?, reason? }",
       "POST /api/admin/smtp_test.php": "{ to } 发送测试邮件；失败返回 502 + message",
+      "GET/POST/PUT/DELETE /api/admin/games.php": "GET → { games, hot }；POST 新增 { name, img?, author, desc, link } → 201 { game, games, hot }；PUT 修改 { originalName, name, img?, author, desc, link }（支持改名且同步热门）→ { game, originalName, games, hot }；DELETE { name } 或 { names: [] } → { removed, games, hot }；需管理员，写操作同源",
+      "GET/PUT /api/admin/hot.php": "GET → { hot }；PUT { names: [\"游戏名\", ...] }（顺序即首页展示顺序；校验均存在于 data/all.json 且不重复；空数组清空）→ { message, games, hot }",
       "GET /api/admin/stats.php": "管理员总览统计 { stats: { games, hot, users, pendingComments, commentsReady } }（评论未接入时 commentsReady=false）"
     },
     "security": [
@@ -504,7 +507,8 @@
       "验证码按 IP 频控（默认 10 分钟 10 次），超限 429 + 自动临时封禁 30 分钟 + 风控日志上报",
       "IP 封禁拦截普通账号认证流程；管理员账号可在封禁 IP 下登录以解封；login.php 在密码校验前检查非管理员账号（含不存在账号）并统一返回 403 ip_blocked",
       "2FA：TOTP（Base32 密钥、otpauth URI）与邮箱验证码；通过后设备信任标记（数据库存 sha256），新设备/被移除设备需重新 2FA；TOTP 防重放：gc_users.totp_last_step 记录最近通过的时间步，同一/更早时间步返回 400 code_replayed 并记 two_factor_failed(reason=replayed)，confirm_totp 同样消耗时间步",
-      "会话记录校验 session_id 哈希并滑动续期；移除当前设备仅移除当前账号在 gc_device 映射中的 token（其他账号保留），映射为空才清 Cookie"
+      "会话记录校验 session_id 哈希并滑动续期；移除当前设备仅移除当前账号在 gc_device 映射中的 token（其他账号保留），映射为空才清 Cookie",
+      "游戏/热门持久化：管理员鉴权 + 写操作同源；api/storage/games.lock flock 串行；写入前备份 data/*.json 到 api/storage/backups（保留 20 组）；临时文件 + rename 原子替换；字段/URL/重名/热门存在性校验；风控日志记录 admin_game_*/admin_hot_updated"
     ],
     "admin_bootstrap": "php api/tools/set_role.php <邮箱|用户名|UUID> super_admin（register 默认角色 user）；/console 用户管理可设置角色 / 启用禁用（不可自降自禁，至少保留一个可用管理员）",
     "frontend": {
@@ -512,14 +516,45 @@
       "login/index.html": "登录表单 POST /api/auth/login.php；若 requires2fa 则展示 #twoFactorForm（TOTP/邮箱码、60s 重发、返回登录），调 verifyTwoFactor / sendTwoFactorEmail；成功后 redirectTarget(homeFor(user))",
       "register/index.html": "读取 publicConfig 显示允许邮箱后缀与邮箱验证码字段；发送验证码 60s 倒计时；提交携带 code；成功自动登录跳转",
       "uc/index.html + uc.js": "真实用户资料；身份认证支持 TOTP 启用/确认、邮箱 2FA、关闭（启用 / 切换 / 关闭前校验 #uc2faPassword 当前登录密码，取消调用 cancel_totp）；登录设备列表/移除并退出；修改邮箱仍未接入；退出调用接口",
-      "console.js": "管理员信息/退出；总览统计；用户管理（含新增用户）；站点设置（后缀 chips、SMTP 与测试、安全策略）；风控（封禁增删、日志、策略）",
+      "console.js": "管理员信息/退出；总览统计；游戏与热门持久化（/api/admin/games.php、/api/admin/hot.php，不再写 localStorage 草稿）；用户管理（含新增用户）；站点设置（后缀 chips、SMTP 与测试、安全策略）；风控（封禁增删、日志、策略）",
       "公共页面": "index / about / bbc / hot / login / register 均引入 auth.js 同步导航账户区"
     },
     "local_run": "run.py（菜单 2 启动 PHP 服务端，菜单 3 启动 demo/serve.py 前端预览，默认端口 8000 可自定义）；或 php -S 127.0.0.1:8000（python demo/serve.py 不执行 PHP，仅静态预览）",
     "known_gaps": [
-      "无后端接口的功能统一登记在 ooi.md：改绑邮箱（SMTP/验证码基础能力已完成）、消息中心、通知配置、OIDC 身份绑定、头像/背景、待审评论统计与评论审核、游戏/热门持久化、论坛等；2FA、登录设备、站点安全设置、风控、用户管理与注册用户统计已完成",
+      "无后端接口的功能统一登记在 ooi.md：改绑邮箱（SMTP/验证码基础能力已完成）、消息中心、通知配置、OIDC 身份绑定、头像/背景、待审评论统计与评论审核、论坛等；2FA、登录设备、站点安全设置、风控、用户管理与注册用户统计、游戏/热门持久化已完成",
       "/hot 全部游戏页、/about、导航搜索、主题收敛与无障碍为纯前端待办（见 agent/plan.md M2/M3）"
     ]
+  },
+
+  "games_persistence": {
+    "added": "2026-12-30",
+    "files": ["api/lib/games.php", "api/admin/games.php", "api/admin/hot.php"],
+    "storage": {
+      "all": "data/all.json",
+      "hot": "data/hot.json",
+      "lock": "api/storage/games.lock（flock LOCK_EX 串行）",
+      "backups": "api/storage/backups/all-<时间>.json 与 hot-<时间>.json（保留最近 20 组，已 gitignore 且禁止公网访问）",
+      "atomic_write": "同目录临时文件 + rename；任一步失败用本次备份回滚"
+    },
+    "endpoints": {
+      "GET /api/admin/games.php": "{ games, hot }",
+      "POST /api/admin/games.php": "{ name, img?, author, desc, link } → 201 { message, game, games, hot }；img 空默认 assets/img/placeholder.svg",
+      "PUT /api/admin/games.php": "{ originalName, name, img?, author, desc, link } → { message, game, originalName, games, hot }；改名同步热门名称与元数据",
+      "DELETE /api/admin/games.php": "{ name } 或 { names: [] } → { message, removed, games, hot }；同时清理热门记录",
+      "GET /api/admin/hot.php": "{ hot }",
+      "PUT /api/admin/hot.php": "{ names: [\"游戏名\", ...] } → { message, games, hot }；names 必须全部存在于 all.json、不得重复；空数组清空"
+    },
+    "validation": {
+      "fields": "name ≤100 / img ≤1000 可空 / author ≤100 / desc ≤2000 可含换行 / link ≤1000",
+      "name_unique": "重复返回 409 duplicate_name",
+      "link": "仅 http(s):// 或站内路径；拒绝 //、反斜杠、javascript:、..、空白与控制字符",
+      "img": "同 link，并允许 assets/... 等站内安全相对路径",
+      "hot": "重复返回 400 duplicate_hot_game；不存在返回 400 unknown_game；非数组 400 validation_error",
+      "errors": "validation_error / duplicate_name / game_not_found / duplicate_hot_game / unknown_game / games_storage_error"
+    },
+    "permissions": "所有接口 gc_require_admin()；写操作 gc_require_same_origin()；风控日志 admin_game_created/admin_game_updated/admin_game_deleted/admin_hot_updated",
+    "frontend": "console.js 使用 loadStore/applyStoreData/gameMutation/refreshAll；移除 localStorage['console-draft'] 与 resetStore；游戏管理「重置演示」改为「刷新数据」；导出 JSON 保留",
+    "validation_tested": "本地 PHP 服务实测通过：鉴权（401/403）、读取、新增（含默认 img）、重名 409、坏链接/坏图片/缺作者 400、重命名同步热门、热门顺序/清空/重复/不存在校验、批量删除与热门联动、备份生成、console UI 热门开关与新增游戏；测试后已恢复原始 data/*.json 并清理测试数据库/备份/锁文件"
   },
 
   "security_features": {

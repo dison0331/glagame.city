@@ -118,6 +118,8 @@ php api/tools/set_role.php <邮箱|用户名|UUID> super_admin
 | `/api/admin/settings.php` | GET / POST | 管理员：读取 / 更新运行期配置（邮箱后缀白名单、SMTP、验证码频控、2FA 开关、风控开关），写入 `settings.toml` |
 | `/api/admin/risk.php` | GET / POST | 管理员：风控面板（IP 封禁列表、风控日志、当前策略）；`add_blacklist` / `add_temp`（含 `minutes`）/ `remove` |
 | `/api/admin/smtp_test.php` | POST | 管理员：发送测试邮件 `{ to }` 验证 SMTP 配置 |
+| `/api/admin/games.php` | GET / POST / PUT / DELETE | 管理员：游戏持久化。GET → `{ games, hot }`；POST 新增 `{ name, img?, author, desc, link }`；PUT 修改 `{ originalName, name, img?, author, desc, link }`；DELETE 删除 `{ name }` 或 `{ names: [] }`；写操作返回最新 `games` / `hot` |
+| `/api/admin/hot.php` | GET / PUT | 管理员：热门持久化。GET → `{ hot }`；PUT `{ names: ["游戏名", ...] }`（不得重复且必须存在于 `data/all.json`，空数组表示清空） |
 | `/api/admin/stats.php` | GET | 管理员：总览统计 `{ stats: { games, hot, users, pendingComments, commentsReady } }`（评论未接入时 `commentsReady=false`） |
 
 管理员接口说明：
@@ -125,7 +127,7 @@ php api/tools/set_role.php <邮箱|用户名|UUID> super_admin
 - 需登录且 `role` 为 `super_admin`（兼容 `admin`），否则 `403 forbidden`；未登录 `401`。
 - 保护规则：不能修改当前登录账号的管理员角色 / 禁用自己；系统至少保留一个可用的管理员账号。
 - 禁用用户后，其已有会话会在下一次请求校验时失效（`gc_current_user()` 每次都会检查 `status`）。
-- 前端 `/console` 的用户管理页、总览统计、站点设置与风控页调用上述接口。
+- 前端 `/console` 的用户管理页、总览统计、游戏管理、热门推荐、站点设置与风控页调用上述接口。
 - IP 封禁默认拦截普通账号的注册 / 邮箱验证码申请 / 登录 / 二次验证；登录接口对非管理员账号（含不存在的账号）在密码校验之前执行 IP 封禁检查（统一返回 403 `ip_blocked`，避免通过 401/403 差异探测密码或枚举账号）；管理员账号允许在封禁 IP 下登录后台处理风控与解封。
 
 会话说明：
@@ -222,3 +224,29 @@ return [
 - 邮件正文使用 `multipart/alternative`（纯文本兜底 + HTML）；HTML 模板直接读取 `docs/mail rev.html`，支持占位符 `{{code}}`、`{{email}}`、`{{minutes}}`、`{{type}}`、`{{site_name}}`、`{{site_url}}`；**模板全部使用内联样式，不引用站点 CSS、不使用 CSS 变量或渐变透明字**，避免邮件客户端过滤样式后文字不可见。SMTP 测试邮件也使用该模板（示例验证码 `000000`）。模板缺失时使用内置简版兜底。
 - 未配置 SMTP 时：注册不强制邮箱验证码、`/uc` 邮箱 2FA 不可启用；后台 SMTP 测试接口会明确返回错误信息。
 - `api/lib/email_code.php` 以 bcrypt 哈希保存验证码，新申请会作废旧验证码，校验成功后立即失效。
+
+## 8. 游戏 / 热门持久化
+
+> 实现文件：`api/lib/games.php`、`api/admin/games.php`、`api/admin/hot.php`；数据仍为站点静态文件 `data/all.json` 与 `data/hot.json`，前台首页、`/hot` 等无需改动。
+
+### 8.1 接口与契约
+
+- **游戏列表 / 新增 / 编辑 / 删除**（`/api/admin/games.php`）：
+  - `GET` → `{ games: Game[], hot: Game[] }`
+  - `POST`：新增游戏 `{ name, img?, author, desc, link }`，成功 201 返回 `{ message, game, games, hot }`
+  - `PUT`：修改游戏 `{ originalName, name, img?, author, desc, link }`，支持改名；若该游戏在热门列表中，热门记录名称与元数据同步更新且顺序不变
+  - `DELETE`：`{ name }` 或 `{ names: [] }`，批量删除并同步清理热门记录
+- **热门列表**（`/api/admin/hot.php`）：
+  - `GET` → `{ hot: Game[] }`
+  - `PUT` `{ names: ["游戏名", ...] }`（顺序即首页展示顺序；全部名称必须存在于 `data/all.json`，不得重复；空数组表示清空热门）
+- 游戏记录字段固定为 `name / img / author / desc / link` 五个字符串；`img` 留空默认 `assets/img/placeholder.svg`；`link` 仅允许 `http(s)://` 或站内路径；`img` 额外允许 `assets/...` 等站内安全相对路径。
+- 错误码：`validation_error`（参数不合法）、`duplicate_name`（游戏名重复，409）、`game_not_found`（404）、`duplicate_hot_game` / `unknown_game`（热门校验 400）、`games_storage_error`（500 存储读写失败）。
+
+### 8.2 并发、备份与权限
+
+- 所有写操作在 `api/storage/games.lock` 文件锁（`flock LOCK_EX`）内串行执行，避免并发修改互相覆盖。
+- 每次写入前将当前 `data/all.json` / `data/hot.json` 备份到 `api/storage/backups/`（`all-时间.json` / `hot-时间.json`，保留最近 20 组；已 gitignore 且位于禁止公网访问目录）。
+- 写入采用同目录临时文件 + `rename` 原子替换；任一文件写入失败会用本次备份回滚，避免两文件处于不一致状态。
+- 需要 PHP 对 `data/` 目录与 `data/*.json` 有写权限、对 `api/storage/` 有写权限；无权限时返回 500 并提示具体权限问题。
+- 所有接口均需管理员登录（`gc_require_admin()`）；写操作额外校验同源；操作记录写入风控日志（`admin_game_created` / `admin_game_updated` / `admin_game_deleted` / `admin_hot_updated`）。
+- `/console` 的游戏管理 / 热门推荐已改为调用上述接口，不再使用 `localStorage['console-draft']`；原「重置演示」改为「刷新数据」，「导出 JSON」保留作为额外备份手段。

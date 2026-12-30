@@ -29,6 +29,12 @@
 
 - 新增 GitHub Issue 表单模板（`.github/ISSUE_TEMPLATE/`）：Bug 报告（`bug_report.yml`，自动标签 `bug`）、功能建议（`feature_request.yml`）、游戏数据纠错 / 补充收录（`game_data.yml`）、安全漏洞报告（`security_report.yml`）、文档问题（`documentation.yml`）、使用 / 部署咨询（`question.yml`），以及模板选择配置 `config.yml`（关闭空白 Issue，附文档与已知漏洞清单入口）；原 Markdown 模板 `bug-report---漏洞报告.md` 已移除，全部模板统一为 YAML 表单。
 
+### 游戏 / 热门持久化（2026-12-30）
+
+- **后端**：新增 `api/lib/games.php`、`api/admin/games.php`、`api/admin/hot.php`，提供 `GET/POST/PUT/DELETE /api/admin/games.php` 与 `GET/PUT /api/admin/hot.php`；管理员鉴权 + 写操作同源校验，字段固定 `name / img / author / desc / link`，校验重名、URL、热门存在性与重复；写入前自动备份到 `api/storage/backups/`（保留最近 20 组），通过 `api/storage/games.lock` 文件锁串行并用临时文件 + `rename` 原子替换 `data/all.json` / `data/hot.json`；操作写风控日志 `admin_game_created` / `admin_game_updated` / `admin_game_deleted` / `admin_hot_updated`。
+- **前端 `/console`**：游戏管理与热门推荐改为调用接口持久化，移除 `localStorage['console-draft']` 草稿与「重置演示」（改为「刷新数据」），保留「导出 JSON」；新增/编辑（支持改名同步热门）/删除/热门开关/排序/移除均实时保存到服务器。
+- **文档**：同步更新 `api/README.md` 第 8 节、`ooi.md`（标记游戏管理/热门推荐已完成）、`README.md`、`jjwd/rh.md` 第十六节、`jjwd/jq.md`（`games_persistence` 节点）。
+
 ## [0.2.0] - 2026-12-26
 
 ### 新增（安全能力与后台风控）
