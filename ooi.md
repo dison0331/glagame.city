@@ -64,9 +64,9 @@
 
 | 项 | 现状 | 说明 |
 |---|---|---|
-| `/about` 关于页 | 「建设中」占位 | 静态内容，对应 `agent/plan.md` F2 |
-| 主题模块收敛（P2） | `theme.js`、`uc.js`、`console.js` 三处各自实现 `site-theme` | 统一 `window.Theme`，对应 `agent/plan.md` F4 |
-| 前端 2FA 细节（DB-09 剩余） | `auth.js setUser()` 未缓存 2FA 字段；登录页 2FA 过期 / 超限仍停验证码步骤 | 对应 `agent/plan.md` F6 |
+| `/about` 关于页 | 「建设中」占位 | 静态内容：站点介绍、版本展示、数据说明、贡献者 / 仓库入口 |
+| 主题模块收敛（P2） | `theme.js`、`uc.js`、`console.js` 三处各自实现 `site-theme` | 统一 `window.Theme`（`getChoice / effective / apply / setChoice / onChange`） |
+| 前端 2FA 细节（DB-09 剩余） | `auth.js setUser()` 未缓存 2FA 字段；登录页 2FA 过期 / 超限仍停验证码步骤 | 登录 2FA 过期 / 超限后切回登录步骤；`setUser` 缓存 2FA 字段（与 `/api/auth/me.php` 返回一致） |
 | 后端备案项（非前端） | — | ① bcrypt 仅取前 72 字节（`config.php` 密码 max=257）；② `api/tools/set_role.php` 生产需禁止 Web 访问（见 `agent/review.md` 4.6） |
 
 ---
